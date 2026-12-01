@@ -1,0 +1,117 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="ascii">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1000px; min-height: 1100px; background: #f6f8fc; color: #0b1026; font-family: Arial, Helvetica, sans-serif; }
+  .page { width: 1000px; min-height: 1100px; padding: 64px 70px; background: #fff; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 28px; border-bottom: 2px solid #0b1026; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 64px; height: 64px; border-radius: 14px; }
+  .brand h1 { margin: 0; font-size: 30px; letter-spacing: -1px; }
+  .brand p { margin: 4px 0 0; color: #56617d; font-size: 13px; }
+  .invoice-title { text-align: right; }
+  .invoice-title h2 { margin: 0; font-size: 44px; letter-spacing: -2px; }
+  .invoice-title p { margin: 6px 0 0; color: #56617d; font-size: 13px; }
+  .meta { display: flex; justify-content: space-between; gap: 40px; padding: 34px 0; }
+  .meta h3 { margin: 0 0 8px; color: #7c3aed; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .meta p { margin: 3px 0; font-size: 15px; line-height: 1.5; }
+  .status { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th { padding: 12px 10px; border-bottom: 1px solid #d7dcea; text-align: left; color: #6b7280; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  td { padding: 18px 10px; border-bottom: 1px solid #e5e9f3; font-size: 14px; }
+  td:last-child, th:last-child { text-align: right; }
+  .total { display: flex; justify-content: flex-end; gap: 50px; margin-top: 28px; padding-top: 20px; border-top: 2px solid #0b1026; }
+  .total span { display: block; color: #6b7280; font-size: 12px; text-align: right; }
+  .total strong { font-size: 32px; letter-spacing: -1px; }
+  .pay { display: flex; gap: 24px; margin-top: 46px; padding: 24px; border: 1px solid #d7dcea; border-radius: 16px; background: #f8faff; }
+  .pay .qr { width: 130px; height: 130px; flex: none; border: 1px solid #d7dcea; border-radius: 12px; background: #fff; display: grid; place-items: center; color: #6b7280; font-size: 11px; text-align: center; padding: 10px; }
+  .pay h3 { margin: 0 0 8px; font-size: 18px; }
+  .pay p { margin: 4px 0; color: #52607a; font-size: 13px; line-height: 1.55; }
+  .terms { margin-top: 34px; color: #52607a; font-size: 12px; line-height: 1.7; }
+  .footer { display: flex; justify-content: space-between; margin-top: 54px; padding-top: 18px; border-top: 1px solid #d7dcea; color: #7b849a; font-size: 11px; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="top">
+      <div class="brand">
+        <img src="../src/assets/logo.png" alt="ZS Tech logo">
+        <div>
+          <h1>ZS Tech</h1>
+          <p>Websites - Apps - Systems - Social</p>
+        </div>
+      </div>
+      <div class="invoice-title">
+        <h2>INVOICE</h2>
+        <p>INV-2026-002</p>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div>
+        <h3>Billed to</h3>
+        <p><strong>Glow by Parveen</strong></p>
+        <p>Handcrafted natural beauty</p>
+        <p>Mumbai, India</p>
+      </div>
+      <div>
+        <h3>Invoice details</h3>
+        <p><strong>Date:</strong> 29 November 2026</p>
+        <p><strong>Due:</strong> 12 December 2026</p>
+        <p><strong>Amount:</strong> INR 25,000</p>
+        <span class="status">DUE</span>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Description</th><th>Qty</th><th>Amount</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>Glow Online Store</strong><br>
+            <span style="color:#6b7280;font-size:12px;">Final 50% - after the store is fully complete.</span>
+          </td>
+          <td>1</td>
+          <td>INR 25,000</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="total">
+      <div>
+        <span>Subtotal</span>
+        <span>Tax</span>
+        <span>Total due</span>
+      </div>
+      <div>
+        <span>INR 25,000</span>
+        <span>Included</span>
+        <strong>INR 25,000</strong>
+      </div>
+    </div>
+
+    <div class="pay">
+      <div class="qr">UPI QR<br>in the portal</div>
+      <div>
+        <h3>Pay by UPI</h3>
+        <p>Open this invoice in the ZS Tech client portal and scan the UPI QR code with any UPI app.</p>
+        <p><strong>UPI ID:</strong> zstech@upi</p>
+        <p>After paying, the owner will check the bank and mark this invoice as Paid. You do not need to press "I have paid".</p>
+      </div>
+    </div>
+
+    <div class="terms">
+      <strong>Payment terms:</strong> Website, mobile app and AI automation projects are 50% before design starts and 50% after the work is fully complete. Social media management is 100% in advance. Thank you for working with ZS Tech.
+    </div>
+
+    <div class="footer">
+      <span>ZS Tech - Hyderabad & Mumbai, India</span>
+      <span>zstech103@gmail.com - +91 98697 06442</span>
+    </div>
+  </div>
+</body>
+</html>

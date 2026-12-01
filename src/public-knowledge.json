@@ -1,0 +1,134 @@
+[
+  {
+    "id": "services",
+    "keywords": ["services", "what do you do", "offer", "help with", "kaam", "services kya"],
+    "answer": "ZS Tech builds websites, mobile apps, online stores, AI automation, social media management, and brand and design. We also handle SEO and ongoing support.",
+    "answerHi": "ZS Tech websites, mobile apps, online stores, AI automation, social media management aur brand & design banata hai. SEO aur support bhi milta hai."
+  },
+  {
+    "id": "website",
+    "keywords": ["website", "web design", "landing page", "site"],
+    "answer": "We design and build custom websites from scratch. Every site is mobile-first, fast, and built around the action you want visitors to take. Most business websites launch in 2 to 4 weeks.",
+    "answerHi": "Hum custom websites scratch se design aur build karte hain. Har site mobile-first, fast aur aapke business ke goal ke hisaab se hoti hai. Zyada business websites 2 se 4 hafte mein launch hoti hain."
+  },
+  {
+    "id": "app",
+    "keywords": ["app", "mobile app", "android", "ios"],
+    "answer": "We build customer apps and internal team apps for booking, loyalty, field work, and operations. The first useful version usually takes 4 to 8 weeks.",
+    "answerHi": "Hum customer apps aur team ke internal apps banate hain - booking, loyalty, field work aur operations ke liye. Pehla useful version aksar 4 se 8 hafte mein banta hai."
+  },
+  {
+    "id": "store",
+    "keywords": ["store", "ecommerce", "e-commerce", "shop", "online store", "shopify"],
+    "answer": "We build online stores with product catalogues, payments, WhatsApp ordering, and a simple admin panel. We can use Shopify, WooCommerce, or a custom build.",
+    "answerHi": "Hum online store banate hain - products, payments, WhatsApp ordering aur simple admin panel ke saath. Shopify, WooCommerce ya custom build, jo aapke team ke liye easy ho."
+  },
+  {
+    "id": "ai",
+    "keywords": ["ai", "automation", "chatbot", "automate"],
+    "answer": "We build AI automation for repetitive work: lead replies, follow-ups, data entry, reports, and internal workflows. We connect it to the tools your team already uses.",
+    "answerHi": "Hum repetitive kaam ke liye AI automation banate hain: lead replies, follow-ups, data entry, reports aur internal workflows. Jo tools aapki team already use karti hai, unse connect karte hain."
+  },
+  {
+    "id": "social",
+    "keywords": ["social media", "reels", "instagram", "calendar", "posting"],
+    "answer": "We plan, create, edit, and post your social media content. You approve each post in the portal before posting starts. Monthly plans usually include 12 posts, 4 reels, and 8 stories.",
+    "answerHi": "Hum aapka social media content plan, create, edit aur post karte hain. Posting se pehle aap portal mein har post approve karte hain. Monthly plan mein aksar 12 posts, 4 reels aur 8 stories hoti hain."
+  },
+  {
+    "id": "brand",
+    "keywords": ["brand", "logo", "design", "colours", "colors"],
+    "answer": "Brand and design work includes a logo, colour palette, type, and final files. You approve each stage before we move to the next one.",
+    "answerHi": "Brand & design mein logo, colours, type aur final files aati hain. Har stage aap approve karte hain, phir hum aage badhte hain."
+  },
+  {
+    "id": "process",
+    "keywords": ["process", "how long", "timeline", "stages", "next"],
+    "answer": "Our process is simple: listen, design, build, launch, and grow. Each service has its own steps, and you can see the current step and progress in your portal.",
+    "answerHi": "Process simple hai: listen, design, build, launch aur grow. Har service ke apne steps hain, aur aap portal mein current step aur progress dekh sakte hain."
+  },
+  {
+    "id": "pricing",
+    "keywords": ["price", "pricing", "cost", "how much", "quote", "budget"],
+    "answer": "Pricing depends on scope. After a free discovery call, ZS Tech sends a fixed-price quote with clear milestones. There are no surprise charges after that.",
+    "answerHi": "Price scope par depend karta hai. Free discovery call ke baad ZS Tech fixed-price quote aur clear milestones bhejta hai. Uske baad koi surprise charge nahi hota."
+  },
+  {
+    "id": "payments",
+    "keywords": ["payment", "pay", "upi", "qr", "bank", "card", "stripe"],
+    "answer": "The portal uses UPI only. Open an invoice, scan the UPI QR with any UPI app, and pay. There is no card payment and no Stripe in this portal.",
+    "answerHi": "Portal mein sirf UPI se payment hota hai. Invoice kholkar UPI QR scan karein aur pay karein. Card payment ya Stripe is portal mein nahi hai."
+  },
+  {
+    "id": "paid",
+    "keywords": ["i have paid", "marked paid", "payment done", "paid button"],
+    "answer": "There is no “I have paid” button. After you pay, the owner checks the bank and marks the invoice as Paid from the admin panel.",
+    "answerHi": "“Maine pay kar diya” button nahi hai. Payment ke baad owner bank check karke admin panel se invoice Paid mark karta hai."
+  },
+  {
+    "id": "login",
+    "keywords": ["login", "sign in", "password", "forgot", "reset", "locked"],
+    "answer": "Use the email and temporary password from ZS Tech. On your first login you must create a new password. If you forgot it, use “Forgot password?” on the login screen.",
+    "answerHi": "ZS Tech se mila email aur temporary password use karein. Pehli baar login par naya password banana zaroori hai. Bhool gaye to login screen par “Forgot password?” use karein."
+  },
+  {
+    "id": "first-login",
+    "keywords": ["first login", "change password", "locked dashboard", "temporary password"],
+    "answer": "Your dashboard stays locked until you change the temporary password. That is normal. Create a new password with at least 8 characters, then the dashboard opens.",
+    "answerHi": "Temporary password change karne tak dashboard locked rahega. Yeh normal hai. Kam se kam 8 characters ka naya password banayein, phir dashboard khul jayega."
+  },
+  {
+    "id": "mobile",
+    "keywords": ["mobile", "phone", "tablet", "app work"],
+    "answer": "Yes. The portal works in the browser on your phone. Use the same email and password. The buttons are large and the calendar and chat are made for small screens.",
+    "answerHi": "Haan. Portal aapke phone ke browser mein chalta hai. Wahi email aur password use karein. Buttons bade hain aur calendar aur chat phone ke liye banaye gaye hain."
+  },
+  {
+    "id": "approve",
+    "keywords": ["approve", "approval", "change post", "calendar approve", "ask for change"],
+    "answer": "Open the content calendar, tap a post, then choose Approve or Ask for change. If you ask for a change, write what you want. Posting starts only after approval.",
+    "answerHi": "Content calendar kholein, post par tap karein, phir Approve ya Ask for change chunein. Change maangein to likhein kya chahiye. Approval ke baad hi posting shuru hoti hai."
+  },
+  {
+    "id": "chat",
+    "keywords": ["chat", "manager", "reply", "message", "talk"],
+    "answer": "Use Chat with Your Manager for anything about your project. We usually reply within 24 hours. Your chat is private between you and the manager.",
+    "answerHi": "Project ki kisi bhi baat ke liye Manager se Chat use karein. Hum aksar 24 ghante mein reply karte hain. Chat aapke aur manager ke beech private rehti hai."
+  },
+  {
+    "id": "referrals",
+    "keywords": ["referral", "refer", "10%", "commission", "bank"],
+    "answer": "Refer a business to ZS Tech. If their deal closes, you get 10% of the deal value in your bank. Example: a 50,000 deal = 5,000 for you. It is not a discount on your invoice.",
+    "answerHi": "Kisi business ko ZS Tech refer karein. Deal close hua to deal value ka 10% aapke bank mein. Example: 50,000 ka deal = aapke 5,000. Yeh invoice par discount nahi hai."
+  },
+  {
+    "id": "feedback",
+    "keywords": ["feedback", "review", "rating", "stars"],
+    "answer": "When a service finishes, a feedback box appears in the portal. Give 1 to 5 stars and tell us what you liked and what we can improve.",
+    "answerHi": "Service complete hone par portal mein feedback box aata hai. 1 se 5 stars dein aur batayein kya accha laga aur kya better kar sakte hain."
+  },
+  {
+    "id": "theme",
+    "keywords": ["dark mode", "light mode", "theme", "sun", "moon"],
+    "answer": "Use the sun or moon button at the top of any screen. Your choice is saved for your account.",
+    "answerHi": "Kisi bhi screen par top ke sun ya moon button se theme badlein. Aapka choice aapke account ke liye save hota hai."
+  },
+  {
+    "id": "language",
+    "keywords": ["language", "hindi", "english", "hinglish"],
+    "answer": "Use the English / Hinglish toggle at the top. Every button and message changes language.",
+    "answerHi": "Top par English / Hinglish toggle use karein. Har button aur message ki bhasha badal jayegi."
+  },
+  {
+    "id": "contact",
+    "keywords": ["contact", "email", "phone", "whatsapp", "owner"],
+    "answer": "You can message the manager in Chat, use the WhatsApp button on any screen, email zstech103@gmail.com, or call +91 98697 06442.",
+    "answerHi": "Aap Chat mein manager ko message kar sakte hain, kisi bhi screen par WhatsApp button use kar sakte hain, zstech103@gmail.com par email kar sakte hain, ya +91 98697 06442 par call kar sakte hain."
+  },
+  {
+    "id": "privacy",
+    "keywords": ["privacy", "data", "safe", "private", "other clients"],
+    "answer": "Your portal is private. You can only see your own projects, invoices, calendar, files and chat. ZS Tech cannot show one client’s data to another client.",
+    "answerHi": "Aapka portal private hai. Aap sirf apne projects, invoices, calendar, files aur chat dekh sakte hain. ZS Tech ek client ka data doosre client ko nahi dikhata."
+  }
+]

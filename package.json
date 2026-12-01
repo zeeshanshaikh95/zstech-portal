@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4"
   }
 }

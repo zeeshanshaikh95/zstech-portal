@@ -1,0 +1,1491 @@
+import { t, setLanguage, getLanguage, list } from './i18n.js';
+import { initHelpBot, refreshHelpLanguage } from './help-bot.js';
+
+const config = window.PORTAL_CONFIG || {};
+const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
+const db = configured ? window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey) : null;
+
+const STAGES = {
+  website: ['Design', 'Development', 'Content', 'Launch'],
+  mobile_app: ['Design', 'Build', 'Testing', 'Store Live'],
+  social_media: ['Calendar', 'Your Approval', 'Posting', 'Monthly Report'],
+  ai_automation: ['Requirement', 'Build', 'Testing', 'Live'],
+  ecommerce: ['Store Setup', 'Products', 'Payment', 'Launch'],
+  brand_design: ['Logo', 'Colours', 'Final Files'],
+};
+
+const FINAL_STAGES = ['Launch', 'Store Live', 'Monthly Report', 'Live', 'Final Files'];
+
+const state = {
+  session: null,
+  profile: null,
+  view: 'dashboard',
+  params: {},
+  loading: false,
+  loginError: '',
+  recovery: false,
+  services: [],
+  invoices: [],
+  files: [],
+  referralEvents: [],
+  completedServices: [],
+  feedback: [],
+  calendar: {
+    month: new Date().getMonth() + 1,
+    year: new Date().getFullYear(),
+    monthRow: null,
+    posts: [],
+    report: null,
+  },
+  chat: { threadId: null, messages: [], channel: null },
+  settings: { whatsapp_number: '', manager_display: 'Manager', upi_qr_url: '', upi_id: '' },
+  updatesChannel: null,
+  chatChannel: null,
+  helpReady: false,
+  starDraft: {},
+};
+
+const $app = document.getElementById('app');
+const overlay = document.createElement('div');
+overlay.id = 'overlay-root';
+document.body.appendChild(overlay);
+
+const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+const icon = (name, className = 'icon') =>
+  `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+const money = (amount, currency = 'INR') => {
+  const number = Number(amount || 0);
+  try {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: currency || 'INR',
+      maximumFractionDigits: 0,
+    }).format(number);
+  } catch {
+    return `${currency || 'INR'} ${number.toLocaleString('en-IN')}`;
+  }
+};
+
+const shortDate = (value) => {
+  if (!value) return '';
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const dateTime = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+};
+
+const daysLeft = (dateValue) => {
+  if (!dateValue) return null;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const date = new Date(`${dateValue}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  return Math.ceil((date - now) / 86400000);
+};
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+const invoiceStatus = (invoice) => {
+  if (invoice.status === 'paid') return { key: 'paid', label: t('invoices.paid'), className: 'chip-green' };
+  if (invoice.due_date && invoice.due_date < todayIso()) {
+    return { key: 'overdue', label: t('invoices.overdue'), className: 'chip-red' };
+  }
+  return { key: 'due', label: t('invoices.due'), className: 'chip-amber' };
+};
+
+const stageNames = (type) => {
+  const translated = list(`services.stages.${type}`);
+  return Array.isArray(translated) && translated.length ? translated : STAGES[type] || STAGES.website;
+};
+
+const screenLabel = () => {
+  const map = {
+    dashboard: t('nav.dashboard'),
+    invoices: t('nav.invoices'),
+    invoice: t('nav.invoices'),
+    calendar: t('nav.calendar'),
+    chat: t('nav.chat'),
+    files: t('nav.files'),
+    referrals: t('nav.referrals'),
+    feedback: t('nav.feedback'),
+    more: t('nav.more'),
+  };
+  return map[state.view] || t('common.appName');
+};
+
+const whatsappNumber = () => (state.settings.whatsapp_number || '+919869706422').replace(/[^\d]/g, '');
+
+function whatsappLink(message) {
+  const text = message || `Tell the owner - ${screenLabel()} - ${state.profile?.business_name || ''}`;
+  return `https://wa.me/${whatsappNumber()}?text=${encodeURIComponent(text)}`;
+}
+
+function toast(message, type = '') {
+  const el = document.createElement('div');
+  el.className = `toast show ${type === 'error' ? 'error' : ''}`;
+  el.textContent = message;
+  document.body.appendChild(el);
+  window.setTimeout(() => el.classList.remove('show'), 3800);
+  window.setTimeout(() => el.remove(), 4300);
+}
+
+function closeModal() {
+  overlay.innerHTML = '';
+}
+
+function openModal(html, options = {}) {
+  overlay.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  const backdrop = overlay.querySelector('.modal-backdrop');
+  if (backdrop) {
+    backdrop.addEventListener('click', (event) => {
+      if (event.target === backdrop) closeModal();
+    });
+  }
+  if (options.after) options.after();
+}
+
+function applyPreferences() {
+  const theme = localStorage.getItem('zs-theme') || state.profile?.theme || 'dark';
+  const lang = localStorage.getItem('zs-lang') || state.profile?.language || 'en';
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+  setLanguage(lang);
+}
+
+function themeToggleLabel() {
+  return document.documentElement.dataset.theme === 'light' ? t('common.dark') : t('common.light');
+}
+
+function themeIcon() {
+  return document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun';
+}
+
+function langToggle() {
+  const lang = getLanguage();
+  return `
+    <div class="lang-toggle" role="group" aria-label="${esc(t('common.language'))}">
+      <button type="button" class="${lang === 'en' ? 'active' : ''}" data-action="lang" data-lang="en">EN</button>
+      <button type="button" class="${lang === 'hi' ? 'active' : ''}" data-action="lang" data-lang="hi">HI</button>
+    </div>
+  `;
+}
+
+function topActions() {
+  return `
+    ${langToggle()}
+    <button type="button" class="icon-btn" data-action="theme" aria-label="${esc(themeToggleLabel())}" title="${esc(themeToggleLabel())}">
+      ${icon(themeIcon())}
+    </button>
+    <button type="button" class="icon-btn" data-action="help" aria-label="${esc(t('common.help'))}" title="${esc(t('common.help'))}">
+      ${icon('help')}
+    </button>
+    <button type="button" class="icon-btn" data-action="logout" aria-label="${esc(t('common.logout'))}" title="${esc(t('common.logout'))}">
+      ${icon('logout')}
+    </button>
+  `;
+}
+
+function floatingActions() {
+  return `
+    <div class="floating-actions">
+      <a class="fab whatsapp" href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('common.whatsapp'))}" title="${esc(t('common.whatsapp'))}">
+        ${icon('whatsapp')}
+      </a>
+      <button type="button" class="fab help" data-action="help" aria-label="${esc(t('common.help'))}" title="${esc(t('common.help'))}">
+        ${icon('help')}
+      </button>
+    </div>
+  `;
+}
+
+function bottomNav() {
+  const items = [
+    ['dashboard', 'home'],
+    ['invoices', 'invoice'],
+    ['calendar', 'calendar'],
+    ['chat', 'chat'],
+    ['more', 'menu'],
+  ];
+  return `
+    <nav class="bottom-nav" aria-label="${esc(t('nav.more'))}">
+      ${items
+        .map(
+          ([view, ico]) => `
+          <button type="button" class="${state.view === view ? 'active' : ''}" data-action="nav" data-view="${view}">
+            ${icon(ico)}
+            <span>${esc(t(`nav.${view}`))}</span>
+          </button>
+        `
+        )
+        .join('')}
+    </nav>
+  `;
+}
+
+function desktopNav() {
+  const items = [
+    ['dashboard', 'home'],
+    ['invoices', 'invoice'],
+    ['calendar', 'calendar'],
+    ['chat', 'chat'],
+    ['files', 'files'],
+    ['referrals', 'gift'],
+    ['feedback', 'star'],
+  ];
+  return `
+    <nav class="desktop-nav" aria-label="${esc(t('nav.more'))}">
+      ${items
+        .map(
+          ([view, ico]) => `
+          <button type="button" class="${state.view === view ? 'active' : ''}" data-action="nav" data-view="${view}">
+            ${esc(t(`nav.${view}`))}
+          </button>
+        `
+        )
+        .join('')}
+    </nav>
+  `;
+}
+
+function authFooter() {
+  return `
+    <p class="auth-note">${esc(t('auth.noAccount'))}</p>
+    <p class="auth-note">${esc(t('common.studio'))} · <a href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer">${esc(t('common.whatsapp'))}</a></p>
+  `;
+}
+
+function renderSetup() {
+  $app.innerHTML = `
+    <div class="auth">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <img src="/assets/logo-mark.png" alt="ZS Tech logo">
+          <div><strong>ZS Tech</strong><small>Client portal</small></div>
+        </div>
+        <h1>Portal is almost ready.</h1>
+        <p class="lead">The secure connection is being completed. Please contact ZS Tech if you need your login today.</p>
+        <a class="btn btn-primary btn-block" style="margin-top:22px" href="mailto:zstech103@gmail.com">Email ZS Tech</a>
+        <p class="auth-note">zstech103@gmail.com · +91 98697 06442</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderLogin() {
+  const error = state.loginError
+    ? `<div class="form-error">${esc(state.loginError)}</div>`
+    : '';
+  $app.innerHTML = `
+    <div class="auth">
+      <div class="auth-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px">
+          <div class="auth-brand" style="margin:0">
+            <img src="/assets/logo-mark.png" alt="ZS Tech logo">
+            <div><strong>ZS Tech</strong><small>Client portal</small></div>
+          </div>
+          <div class="top-actions">${langToggle()}<button type="button" class="icon-btn" data-action="theme" aria-label="${esc(themeToggleLabel())}">${icon(themeIcon())}</button></div>
+        </div>
+        <h1>${esc(t('auth.welcome'))}</h1>
+        <p class="lead">${esc(t('auth.loginLead'))}</p>
+        <form data-form="login" novalidate>
+          ${error}
+          <div class="field">
+            <label for="login-email">${esc(t('common.email'))}</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@business.com" required>
+          </div>
+          <div class="field">
+            <label for="login-password">${esc(t('common.password'))}</label>
+            <div class="password-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+              <button type="button" class="password-toggle" data-action="toggle-password" data-target="login-password">${esc(t('common.show'))}</button>
+            </div>
+          </div>
+          <div class="auth-row">
+            <span></span>
+            <button type="button" class="textlink" data-action="forgot">${esc(t('auth.forgot'))}</button>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">${esc(t('auth.signIn'))}</button>
+        </form>
+        ${authFooter()}
+      </div>
+    </div>
+    ${floatingActions()}
+  `;
+  if (!state.helpReady) setupHelp();
+}
+
+function renderChangePassword() {
+  const error = state.loginError
+    ? `<div class="form-error">${esc(state.loginError)}</div>`
+    : '';
+  $app.innerHTML = `
+    <div class="auth">
+      <div class="auth-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px">
+          <div class="auth-brand" style="margin:0">
+            <img src="/assets/logo-mark.png" alt="ZS Tech logo">
+            <div><strong>ZS Tech</strong><small>Client portal</small></div>
+          </div>
+          <div class="top-actions">${langToggle()}<button type="button" class="icon-btn" data-action="theme" aria-label="${esc(themeToggleLabel())}">${icon(themeIcon())}</button></div>
+        </div>
+        <h1>${esc(t('auth.lockedTitle'))}</h1>
+        <p class="lead">${esc(t('auth.lockedLead'))}</p>
+        <form data-form="change-password" novalidate>
+          ${error}
+          <div class="field">
+            <label for="new-password">${esc(t('common.newPassword'))}</label>
+            <div class="password-wrap">
+              <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+              <button type="button" class="password-toggle" data-action="toggle-password" data-target="new-password">${esc(t('common.show'))}</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="confirm-password">${esc(t('common.confirmPassword'))}</label>
+            <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <p class="small dim">${esc(t('auth.passwordHelp'))}</p>
+          <button type="submit" class="btn btn-primary btn-block">${esc(t('auth.savePassword'))}</button>
+        </form>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" data-action="logout">${esc(t('common.logout'))}</button>
+        ${authFooter()}
+      </div>
+    </div>
+    ${floatingActions()}
+  `;
+  if (!state.helpReady) setupHelp();
+}
+
+function renderShell() {
+  const business = state.profile?.business_name || '';
+  $app.innerHTML = `
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="wrap topbar-inner">
+          <a class="brand" href="#" data-action="nav" data-view="dashboard">
+            <img src="/assets/logo-mark.png" alt="ZS Tech logo">
+            <span>ZS Tech<small>Client portal</small></span>
+          </a>
+          ${desktopNav()}
+          <div class="top-actions">${topActions()}</div>
+        </div>
+      </header>
+      <main class="wrap page" id="view">
+        ${renderView()}
+      </main>
+      ${bottomNav()}
+      ${floatingActions()}
+    </div>
+  `;
+}
+
+function renderView() {
+  if (state.loading) {
+    return `<div class="empty">${esc(t('common.loading'))}</div>`;
+  }
+  switch (state.view) {
+    case 'invoices':
+      return renderInvoices();
+    case 'invoice':
+      return renderInvoiceDetail();
+    case 'calendar':
+      return renderCalendar();
+    case 'chat':
+      return renderChat();
+    case 'files':
+      return renderFiles();
+    case 'referrals':
+      return renderReferrals();
+    case 'feedback':
+      return renderFeedback();
+    case 'more':
+      return renderMore();
+    default:
+      return renderDashboard();
+  }
+}
+
+function pageHead(title, lead, actions = '') {
+  return `
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">${esc(t('common.appName'))}</span>
+        <h1>${title}</h1>
+        ${lead ? `<p>${lead}</p>` : ''}
+      </div>
+      ${actions}
+    </div>
+  `;
+}
+
+function renderDashboard() {
+  const services = state.services;
+  const warnings = services
+    .map((service) => expiryBanner(service))
+    .filter(Boolean)
+    .join('');
+  const active = services.filter((service) => service.status === 'active');
+  const nextService = active[0] || services[0];
+  const nextStage = nextService ? nextStageFor(nextService) : null;
+  const referral = state.profile?.referral_code || '';
+
+  return `
+    ${pageHead(
+      esc(t('dashboard.hello', { name: state.profile?.full_name || '' })),
+      `<span class="muted">${esc(state.profile?.business_name || '')}</span>`,
+      `<a class="btn btn-outline btn-sm" href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} ${esc(t('common.whatsapp'))}</a>`
+    )}
+    ${warnings ? `<div class="expiry-stack">${warnings}</div>` : ''}
+    <div class="grid-2" style="margin-bottom:18px">
+      <div class="manager-card">
+        <span class="manager-avatar">${icon('user')}</span>
+        <div>
+          <h2>${esc(state.settings.manager_display || t('dashboard.yourManager'))}</h2>
+          <p>${esc(t('dashboard.managerLine'))}</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} ${esc(t('common.whatsapp'))}</a>
+      </div>
+      <div class="referral-hero">
+        <span class="eyebrow">${esc(t('nav.referrals'))}</span>
+        <h2 style="font-size:22px;letter-spacing:-.03em">${esc(t('dashboard.referralCardTitle'))}</h2>
+        <p class="small muted" style="margin-top:6px">${esc(t('dashboard.referralCardLine'))}</p>
+        <p class="small dim" style="margin-top:4px">${esc(t('dashboard.referralCardExample'))}</p>
+        ${referral ? `<div class="referral-code">${esc(referral)} <button type="button" class="textlink" data-action="copy" data-copy="${esc(referral)}">${icon('copy')}</button></div>` : ''}
+        <button type="button" class="textlink" style="margin-top:12px" data-action="nav" data-view="referrals">${esc(t('dashboard.openReferrals'))} ${icon('arrow')}</button>
+      </div>
+    </div>
+
+    <section aria-labelledby="projects-title" style="margin-bottom:18px">
+      <div class="page-head" style="margin-bottom:12px">
+        <div><h2 id="projects-title" style="font-size:24px;letter-spacing:-.03em">${esc(t('dashboard.projects'))}</h2><p>${esc(t('dashboard.projectsLead'))}</p></div>
+      </div>
+      ${services.length ? `<div class="grid-2">${services.map(renderServiceCard).join('')}</div>` : `<div class="empty">${esc(t('dashboard.noProjects'))}</div>`}
+    </section>
+
+    <div class="grid-2" style="margin-bottom:18px">
+      <div class="what-next">
+        <h2>${esc(t('dashboard.whatNext'))}</h2>
+        <p>${esc(nextStage ? t('dashboard.whatNextLine', { stage: nextStage }) : t('dashboard.whatNextDone'))}</p>
+      </div>
+      <div class="card card-pad">
+        <span class="eyebrow">${esc(t('dashboard.quickActions'))}</span>
+        <div class="quick-grid" style="margin-top:12px">
+          ${quickButton('invoice', t('dashboard.viewInvoices'), 'invoices')}
+          ${quickButton('files', t('dashboard.viewFiles'), 'files')}
+          ${quickButton('calendar', t('dashboard.viewCalendar'), 'calendar')}
+          ${quickButton('chat', t('dashboard.viewChat'), 'chat')}
+          ${quickButton('star', t('dashboard.viewFeedback'), 'feedback')}
+          ${quickButton('gift', t('dashboard.viewReferrals'), 'referrals')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function quickButton(ico, label, view) {
+  return `<button type="button" class="quick-card" data-action="nav" data-view="${view}">
+    <span class="quick-icon">${icon(ico)}</span>
+    <strong>${esc(label)}</strong>
+  </button>`;
+}
+
+function nextStageFor(service) {
+  const stages = stageNames(service.service_type);
+  if (service.status === 'completed' || service.progress >= 100) return null;
+  return stages[Math.min(Number(service.stage_index || 0) + 1, stages.length - 1)] || null;
+}
+
+function expiryBanner(service) {
+  if (!service.expires_at && service.status !== 'stopped') return '';
+  const left = service.expires_at ? daysLeft(service.expires_at) : null;
+  const stopped = service.status === 'stopped' || (left !== null && left < 0);
+  const isSocial = service.service_type === 'social_media';
+  const isWebsite = service.service_type === 'website' || service.service_type === 'ecommerce';
+
+  if (stopped) {
+    const message = isSocial
+      ? t('dashboard.serviceStoppedSocial')
+      : isWebsite
+        ? t('dashboard.serviceStoppedWebsite')
+        : t('dashboard.serviceStoppedSocial');
+    return `<div class="expiry-banner expiry-banner--stopped">${icon('warning')}<span><strong>${esc(service.name)}</strong> — ${esc(message)}</span><a class="btn btn-outline btn-sm" href="${esc(whatsappLink(`Renew ${service.name}`))}" target="_blank" rel="noopener noreferrer">${esc(t('dashboard.renew'))}</a></div>`;
+  }
+
+  if (left !== null && left <= 7) {
+    const label = left === 0 ? t('dashboard.renewalToday') : t('dashboard.renewalSoon', { days: left });
+    return `<div class="expiry-banner">${icon('clock')}<span><strong>${esc(service.name)}</strong> — ${esc(label)}</span><a class="btn btn-primary btn-sm" href="${esc(whatsappLink(`Renew ${service.name}`))}" target="_blank" rel="noopener noreferrer">${esc(t('dashboard.renew'))}</a></div>`;
+  }
+
+  return '';
+}
+
+function renderServiceCard(service) {
+  const stages = stageNames(service.service_type);
+  const current = Math.min(Number(service.stage_index || 0), stages.length - 1);
+  const progress = Math.max(0, Math.min(100, Number(service.progress || 0)));
+  const statusLabel = service.status === 'completed'
+    ? t('dashboard.completed')
+    : service.status === 'stopped'
+      ? t('dashboard.stopped')
+      : t('dashboard.active');
+  const feedback = state.feedback.find((item) => item.service_id === service.id);
+  const completed = service.status === 'completed' || progress >= 100;
+
+  return `
+    <article class="service-card">
+      <div class="service-top">
+        <div>
+          <h3>${esc(service.name)}</h3>
+          <p>${esc(t(`services.${service.service_type}`))} · ${esc(statusLabel)}</p>
+        </div>
+        <span class="chip ${service.status === 'completed' ? 'chip-green' : service.status === 'stopped' ? 'chip-red' : ''}">${esc(statusLabel)}</span>
+      </div>
+      <div class="progress">
+        <div class="progress-meta"><span>${esc(t('dashboard.currentStage', { stage: stages[current] }))}</span><span>${esc(t('dashboard.progress', { percent: progress }))}</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${progress}%"></div></div>
+      </div>
+      <div class="stage-list">
+        ${stages
+          .map((stage, index) => {
+            const cls = index < current || completed ? 'done' : index === current ? 'current' : '';
+            return `<span class="stage ${cls}">${index < current || completed ? icon('check') : ''}${esc(stage)}</span>`;
+          })
+          .join('')}
+      </div>
+      <div class="service-actions">
+        <button type="button" class="btn btn-soft btn-sm" data-action="raise-query" data-service="${esc(service.id)}">${icon('chat')} ${esc(t('dashboard.raiseQuery'))}</button>
+        ${completed && !feedback ? `<button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="feedback">${icon('star')} ${esc(t('dashboard.viewFeedback'))}</button>` : ''}
+        ${service.expires_at && daysLeft(service.expires_at) !== null && daysLeft(service.expires_at) <= 7 ? `<a class="btn btn-ghost btn-sm" href="${esc(whatsappLink(`Renew ${service.name}`))}" target="_blank" rel="noopener noreferrer">${icon('refresh')} ${esc(t('dashboard.renew'))}</a>` : ''}
+      </div>
+    </article>
+  `;
+}
+
+function renderInvoices() {
+  const listInvoices = state.invoices;
+  const paid = listInvoices.filter((invoice) => invoice.status === 'paid');
+  return `
+    ${pageHead(esc(t('invoices.title')), esc(t('invoices.lead')))}
+    ${listInvoices.length ? `<div class="invoice-list">${listInvoices.map(renderInvoiceRow).join('')}</div>` : `<div class="empty">${esc(t('invoices.noInvoices'))}</div>`}
+    <section style="margin-top:28px">
+      <h2 style="font-size:20px;letter-spacing:-.03em;margin-bottom:12px">${esc(t('invoices.paymentHistory'))}</h2>
+      ${paid.length ? `<div class="invoice-list">${paid.map(renderInvoiceRow).join('')}</div>` : `<div class="empty">${esc(t('invoices.noHistory'))}</div>`}
+    </section>
+  `;
+}
+
+function renderInvoiceRow(invoice) {
+  const status = invoiceStatus(invoice);
+  return `
+    <button type="button" class="invoice-row" data-action="open-invoice" data-id="${esc(invoice.id)}">
+      <span class="invoice-main">
+        <strong>${esc(invoice.invoice_number)}</strong>
+        <small>${esc(t('invoices.issued', { date: shortDate(invoice.invoice_date) }))}${invoice.due_date ? ` · ${esc(t('invoices.dueDate', { date: shortDate(invoice.due_date) }))}` : ''}</small>
+      </span>
+      <span class="invoice-amount">${esc(money(invoice.amount, invoice.currency))}</span>
+      <span class="chip ${status.className}">${esc(status.label)}</span>
+      ${icon('arrow')}
+    </button>
+  `;
+}
+
+function renderInvoiceDetail() {
+  const invoice = state.invoices.find((item) => item.id === state.params.id);
+  if (!invoice) {
+    return `${pageHead(esc(t('invoices.title')), '')}<div class="empty">${esc(t('invoices.noInvoices'))}</div>`;
+  }
+  const status = invoiceStatus(invoice);
+  const fileUrl = invoice.cloudinary_url || '';
+  const isPdf = invoice.file_type === 'pdf' || /\.pdf($|\?)/i.test(fileUrl);
+  const file = fileUrl
+    ? isPdf
+      ? `<iframe src="${esc(fileUrl)}" title="${esc(t('invoices.viewFile'))}"></iframe>`
+      : `<img src="${esc(fileUrl)}" alt="${esc(t('invoices.viewFile'))}" loading="lazy">`
+    : `<div class="empty" style="border:0">${esc(t('invoices.fileMissing'))}</div>`;
+  const qr = state.settings.upi_qr_url
+    ? `<div class="qr-box"><img src="${esc(state.settings.upi_qr_url)}" alt="UPI QR code"></div>`
+    : `<div class="empty">${esc(t('invoices.noQr'))}</div>`;
+
+  return `
+    <button type="button" class="textlink" style="margin-bottom:14px" data-action="back">${icon('arrow')} ${esc(t('common.back'))}</button>
+    ${pageHead(
+      esc(t('invoices.invoiceNumber', { number: invoice.invoice_number })),
+      `<span class="muted">${esc(t('invoices.issued', { date: shortDate(invoice.invoice_date) }))}${invoice.due_date ? ` · ${esc(t('invoices.dueDate', { date: shortDate(invoice.due_date) }))}` : ''}</span>`,
+      `<span class="chip ${status.className}">${esc(status.label)}</span>`
+    )}
+    <div class="invoice-detail">
+      <div>
+        <div class="invoice-frame">${file}</div>
+        ${fileUrl ? `<a class="btn btn-outline" style="margin-top:12px" href="${esc(fileUrl)}" download target="_blank" rel="noopener noreferrer">${icon('download')} ${esc(t('invoices.download'))}</a>` : ''}
+      </div>
+      <aside class="pay-card">
+        <h3>${esc(t('invoices.payTitle'))}</h3>
+        <p>${esc(t('invoices.payLead'))}</p>
+        ${qr}
+        ${state.settings.upi_id ? `<p class="small"><b>${esc(t('invoices.upiId', { id: state.settings.upi_id }))}</b></p>` : ''}
+        <div class="pay-rules">
+          <div class="pay-rule">${esc(t('invoices.ruleWebsite'))}</div>
+          <div class="pay-rule">${esc(t('invoices.ruleSocial'))}</div>
+        </div>
+        <p class="small dim" style="margin-top:12px">${esc(t('invoices.noPaidButton'))}</p>
+        <div class="invoice-amount" style="margin-top:14px">${esc(money(invoice.amount, invoice.currency))}</div>
+        ${invoice.notes ? `<p class="small muted" style="margin-top:8px">${esc(invoice.notes)}</p>` : ''}
+      </aside>
+    </div>
+  `;
+}
+
+function renderCalendar() {
+  const { month, year, posts, report } = state.calendar;
+  const monthName = list('months')[month - 1] || '';
+  const firstDay = new Date(year, month - 1, 1).getDay();
+  const offset = (firstDay + 6) % 7;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const byDay = new Map(posts.map((post) => [Number(post.day), post]));
+  const cells = [];
+
+  for (let i = 0; i < offset; i += 1) cells.push('<div class="calendar-cell empty-cell" aria-hidden="true"></div>');
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const post = byDay.get(day);
+    cells.push(`
+      <div class="calendar-cell ${post ? 'has-post' : ''}" ${post ? `data-action="open-post" data-id="${esc(post.id)}"` : ''}>
+        <div class="calendar-day"><span>${day}</span>${post ? `<span class="calendar-status ${esc(post.status)}"></span>` : ''}</div>
+        ${post
+          ? `<div class="calendar-thumb">${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}" loading="lazy">` : ''}</div><div class="calendar-title">${esc(post.title)}</div>`
+          : ''}
+      </div>
+    `);
+  }
+
+  return `
+    ${pageHead(esc(t('calendar.title')), esc(t('calendar.lead')))}
+    <div class="calendar-head">
+      <h2>${esc(monthName)} ${year}</h2>
+      <div class="calendar-nav">
+        <button type="button" class="icon-btn" data-action="calendar-prev" aria-label="${esc(t('calendar.previousMonth'))}" title="${esc(t('calendar.previousMonth'))}">${icon('arrow', 'icon flip')}</button>
+        <button type="button" class="icon-btn" data-action="calendar-next" aria-label="${esc(t('calendar.nextMonth'))}" title="${esc(t('calendar.nextMonth'))}">${icon('arrow')}</button>
+      </div>
+    </div>
+    <div class="calendar-grid" style="margin-bottom:10px">
+      ${list('weekdays').map((day) => `<div class="mono dim" style="text-align:center;font-size:8px">${esc(day)}</div>`).join('')}
+    </div>
+    ${posts.length ? `<div class="calendar-grid">${cells.join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
+    <section style="margin-top:26px">
+      <h2 style="font-size:20px;letter-spacing:-.03em;margin-bottom:10px">${esc(t('calendar.reportTitle'))}${state.calendar.report ? ` · ${esc(list('months')[state.calendar.report.month - 1])} ${state.calendar.report.year}` : ''}</h2>
+      ${report ? `
+        <div class="grid-3">
+          <div class="stat-card"><span>${esc(t('calendar.reportPosts'))}</span><strong>${report.posts_count}</strong></div>
+          <div class="stat-card"><span>${esc(t('calendar.reportLikes'))}</span><strong>${report.likes}</strong></div>
+          <div class="stat-card"><span>${esc(t('calendar.reportViews'))}</span><strong>${report.views}</strong></div>
+        </div>
+        ${report.notes ? `<p class="small muted" style="margin-top:10px"><b>${esc(t('calendar.reportNotes'))}:</b> ${esc(report.notes)}</p>` : ''}
+      ` : `<div class="empty">${esc(t('calendar.noReport'))}</div>`}
+    </section>
+  `;
+}
+
+function renderChat() {
+  const messages = state.chat.messages;
+  return `
+    ${pageHead(esc(t('chat.title')), esc(t('chat.replyTime')))}
+    <div class="chat-card">
+      <div class="chat-head">
+        <h2>${esc(state.settings.manager_display || t('common.managerWord'))}</h2>
+        <p>${esc(t('chat.replyTime'))}</p>
+      </div>
+      <div class="chat-messages" id="chat-messages">
+        ${messages.length
+          ? messages.map((message) => `<div class="msg ${message.sender_role === 'client' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'client' ? t('chat.you') : t('chat.manager'))} · ${esc(dateTime(message.created_at))}</small></div>`).join('')
+          : `<div class="empty">${esc(t('chat.noMessages'))}</div>`}
+      </div>
+      <form class="chat-form" data-form="chat">
+        <input name="body" type="text" placeholder="${esc(t('chat.placeholder'))}" aria-label="${esc(t('chat.placeholder'))}" autocomplete="off" maxlength="4000" required>
+        <button type="submit" class="btn btn-primary" aria-label="${esc(t('chat.send'))}">${icon('send')}</button>
+      </form>
+    </div>
+  `;
+}
+
+function renderFiles() {
+  return `
+    ${pageHead(esc(t('files.title')), esc(t('files.lead')))}
+    ${state.files.length
+      ? `<div class="admin-list">${state.files.map((file) => `
+        <div class="file-row">
+          <span class="file-icon">${icon('files')}</span>
+          <span class="file-main"><strong>${esc(file.name)}</strong><small>${file.size_bytes ? (file.size_bytes < 1024 ? `${file.size_bytes} B` : `${Math.round(file.size_bytes / 1024)} KB`) : ''} · ${esc(dateTime(file.created_at))}</small></span>
+          ${file.signed_url ? `<a class="btn btn-outline btn-sm" href="${esc(file.signed_url)}" target="_blank" rel="noopener noreferrer">${icon('download')} ${esc(t('files.download'))}</a>` : ''}
+        </div>`).join('')}</div>`
+      : `<div class="empty">${esc(t('files.noFiles'))}</div>`}
+  `;
+}
+
+function renderReferrals() {
+  const events = state.referralEvents;
+  const joined = events.filter((event) => event.status === 'joined').length;
+  const closed = events.filter((event) => event.status === 'closed' || event.status === 'paid').length;
+  const earned = events.filter((event) => event.status === 'paid').reduce((sum, event) => sum + Number(event.commission || 0), 0);
+  const pending = events.filter((event) => event.status === 'closed').reduce((sum, event) => sum + Number(event.commission || 0), 0);
+  const code = state.profile?.referral_code || '';
+  const link = `${location.origin}/?ref=${encodeURIComponent(code)}`;
+
+  return `
+    ${pageHead(esc(t('referrals.title')), esc(t('referrals.lead')))}
+    <div class="referral-hero" style="margin-bottom:16px">
+      <span class="eyebrow">${esc(t('referrals.yourCode'))}</span>
+      <div class="referral-code">${esc(code)} <button type="button" class="textlink" data-action="copy" data-copy="${esc(code)}">${icon('copy')} ${esc(t('referrals.copyCode'))}</button></div>
+      <p class="small muted" style="margin-top:10px">${esc(link)}</p>
+      <button type="button" class="btn btn-outline btn-sm" style="margin-top:10px" data-action="copy" data-copy="${esc(link)}">${icon('link')} ${esc(t('referrals.copyLink'))}</button>
+      <p class="small" style="margin-top:14px">${esc(t('referrals.example'))}</p>
+      <p class="small dim" style="margin-top:4px">${esc(t('referrals.notDiscount'))}</p>
+    </div>
+    <div class="stat-grid" style="margin-bottom:18px">
+      <div class="stat-card"><span>${esc(t('referrals.joined'))}</span><strong>${joined}</strong></div>
+      <div class="stat-card"><span>${esc(t('referrals.closed'))}</span><strong>${closed}</strong></div>
+      <div class="stat-card"><span>${esc(t('referrals.earned'))}</span><strong>${esc(money(earned))}</strong></div>
+      <div class="stat-card"><span>${esc(t('referrals.pending'))}</span><strong>${esc(money(pending))}</strong></div>
+    </div>
+    <section>
+      <h2 style="font-size:20px;letter-spacing:-.03em;margin-bottom:10px">${esc(t('referrals.howItWorks'))}</h2>
+      <div class="grid-2" style="margin-bottom:18px">
+        <div class="card card-pad small muted">${esc(t('referrals.step1'))}</div>
+        <div class="card card-pad small muted">${esc(t('referrals.step2'))}</div>
+        <div class="card card-pad small muted">${esc(t('referrals.step3'))}</div>
+        <div class="card card-pad small muted">${esc(t('referrals.step4'))}</div>
+      </div>
+      ${events.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>${esc(t('referrals.business'))}</th><th>${esc(t('referrals.status'))}</th><th>${esc(t('referrals.dealValue'))}</th><th>${esc(t('referrals.commission'))}</th></tr></thead><tbody>${events.map((event) => `<tr><td>${esc(event.business_name)}</td><td>${esc(t(`referrals.status${event.status.charAt(0).toUpperCase()}${event.status.slice(1)}`))}</td><td>${esc(money(event.deal_value))}</td><td>${esc(money(event.commission))}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${esc(t('referrals.noReferrals'))}</div>`}
+    </section>
+  `;
+}
+
+function renderFeedback() {
+  const completed = state.completedServices;
+  const feedbackByService = new Map(state.feedback.map((item) => [item.service_id, item]));
+  return `
+    ${pageHead(esc(t('feedback.title')), esc(t('feedback.lead')))}
+    ${completed.length
+      ? `<div class="stack">${completed.map((service) => {
+        const existing = feedbackByService.get(service.id);
+        if (existing) {
+          return `<div class="feedback-card"><h3>${esc(service.name)}</h3><p class="small muted" style="margin-top:4px">${esc(t('feedback.already'))}</p><div class="stars">${[1,2,3,4,5].map((n) => `<span class="star ${n <= existing.rating ? 'active' : ''}">★</span>`).join('')}</div>${existing.liked ? `<p class="small"><b>${esc(t('feedback.liked'))}:</b> ${esc(existing.liked)}</p>` : ''}${existing.improve ? `<p class="small"><b>${esc(t('feedback.improve'))}:</b> ${esc(existing.improve)}</p>` : ''}</div>`;
+        }
+        const draft = state.starDraft[service.id] || 0;
+        return `<div class="feedback-card">
+          <h3>${esc(service.name)}</h3>
+          <p class="small muted" style="margin-top:4px">${esc(t('feedback.howWas'))}</p>
+          <div class="stars" data-stars="${esc(service.id)}">
+            ${[1,2,3,4,5].map((n) => `<button type="button" class="star ${n <= draft ? 'active' : ''}" data-action="star" data-service="${esc(service.id)}" data-rating="${n}" aria-label="${n}">★</button>`).join('')}
+          </div>
+          <form data-form="feedback" data-service="${esc(service.id)}" class="stack">
+            <div class="field"><label>${esc(t('feedback.liked'))}</label><textarea name="liked" placeholder="${esc(t('feedback.liked'))}"></textarea></div>
+            <div class="field"><label>${esc(t('feedback.improve'))}</label><textarea name="improve" placeholder="${esc(t('feedback.improve'))}"></textarea></div>
+            <button type="submit" class="btn btn-primary" ${draft ? '' : 'disabled'}>${esc(t('feedback.submit'))}</button>
+          </form>
+        </div>`;
+      }).join('')}</div>`
+      : `<div class="empty">${esc(t('feedback.noServices'))}</div>`}
+  `;
+}
+
+function renderMore() {
+  return `
+    ${pageHead(esc(t('nav.more')), '')}
+    <div class="grid-2">
+      ${quickButton('files', t('dashboard.viewFiles'), 'files')}
+      ${quickButton('gift', t('dashboard.viewReferrals'), 'referrals')}
+      ${quickButton('star', t('dashboard.viewFeedback'), 'feedback')}
+      ${quickButton('help', t('common.help'), 'help')}
+    </div>
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:18px" data-action="logout">${icon('logout')} ${esc(t('common.logout'))}</button>
+  `;
+}
+
+async function loadSettings() {
+  if (!db) return;
+  const { data: publicSettings } = await db.from('public_settings').select('*').eq('id', 1).maybeSingle();
+  const { data: privateSettings } = await db.from('private_settings').select('*').eq('id', 1).maybeSingle();
+  state.settings = {
+    whatsapp_number: publicSettings?.whatsapp_number || '',
+    manager_display: publicSettings?.manager_display || 'Manager',
+    upi_qr_url: privateSettings?.upi_qr_url || '',
+    upi_id: privateSettings?.upi_id || '',
+  };
+}
+
+async function loadProfile() {
+  if (!db || !state.session?.user) return null;
+  const { data, error } = await db.from('profiles').select('*').eq('id', state.session.user.id).maybeSingle();
+  if (error) throw error;
+  state.profile = data;
+  if (data) {
+    localStorage.setItem('zs-theme', data.theme || 'dark');
+    localStorage.setItem('zs-lang', data.language || 'en');
+  }
+  return data;
+}
+
+async function loadView(view) {
+  if (!db) return;
+  if (view === 'dashboard') {
+    const uid = state.session.user.id;
+    const [services, invoices, settings, referrals, feedback] = await Promise.all([
+      db.from('services').select('*').eq('client_id', uid).order('created_at', { ascending: true }),
+      db.from('invoices').select('*').eq('client_id', uid).order('invoice_date', { ascending: false }),
+      loadSettings(),
+      db.from('referral_events').select('*').eq('client_id', uid).order('created_at', { ascending: false }),
+      db.from('feedback').select('*').eq('client_id', uid),
+    ]);
+    if (services.error) throw services.error;
+    if (invoices.error) throw invoices.error;
+    if (referrals.error) throw referrals.error;
+    if (feedback.error) throw feedback.error;
+    state.services = services.data || [];
+    state.invoices = invoices.data || [];
+    state.referralEvents = referrals.data || [];
+    state.feedback = feedback.data || [];
+  } else if (view === 'invoices') {
+    const uid = state.session.user.id;
+    const { data, error } = await db.from('invoices').select('*').eq('client_id', uid).order('invoice_date', { ascending: false });
+    if (error) throw error;
+    state.invoices = data || [];
+    await loadSettings();
+  } else if (view === 'invoice') {
+    await loadSettings();
+    if (!state.invoices.length) {
+      const { data, error } = await db.from('invoices').select('*').eq('client_id', state.session.user.id).order('invoice_date', { ascending: false });
+      if (error) throw error;
+      state.invoices = data || [];
+    }
+  } else if (view === 'calendar') {
+    await loadCalendarData();
+    await loadSettings();
+  } else if (view === 'chat') {
+    await loadChatData();
+  } else if (view === 'files') {
+    const { data, error } = await db.from('files').select('*').eq('client_id', state.session.user.id).order('created_at', { ascending: false });
+    if (error) throw error;
+    const files = data || [];
+    state.files = await Promise.all(
+      files.map(async (file) => {
+        const { data: signed } = await db.storage.from('client-files').createSignedUrl(file.storage_path, 3600);
+        return { ...file, signed_url: signed?.signedUrl || '' };
+      })
+    );
+  } else if (view === 'referrals') {
+    const { data, error } = await db.from('referral_events').select('*').eq('client_id', state.session.user.id).order('created_at', { ascending: false });
+    if (error) throw error;
+    state.referralEvents = data || [];
+  } else if (view === 'feedback') {
+    const [services, feedback] = await Promise.all([
+      db.from('services').select('*').eq('client_id', state.session.user.id).eq('status', 'completed').order('completed_at', { ascending: false }),
+      db.from('feedback').select('*').eq('client_id', state.session.user.id),
+    ]);
+    if (services.error) throw services.error;
+    if (feedback.error) throw feedback.error;
+    state.completedServices = services.data || [];
+    state.feedback = feedback.data || [];
+  } else if (view === 'more') {
+    await loadSettings();
+  }
+}
+
+async function loadCalendarData() {
+  const uid = state.session.user.id;
+  const { data: monthRow, error: monthError } = await db
+    .from('calendar_months')
+    .select('*')
+    .eq('client_id', uid)
+    .eq('month', state.calendar.month)
+    .eq('year', state.calendar.year)
+    .maybeSingle();
+  if (monthError) throw monthError;
+  state.calendar.monthRow = monthRow || null;
+  if (monthRow) {
+    const { data: posts, error } = await db.from('calendar_posts').select('*').eq('calendar_id', monthRow.id).order('day', { ascending: true });
+    if (error) throw error;
+    state.calendar.posts = posts || [];
+  } else {
+    state.calendar.posts = [];
+  }
+  const { data: report } = await db
+    .from('calendar_reports')
+    .select('*')
+    .eq('client_id', uid)
+    .eq('month', state.calendar.month)
+    .eq('year', state.calendar.year)
+    .maybeSingle();
+
+  if (report) {
+    state.calendar.report = report;
+  } else {
+    const previous = new Date(state.calendar.year, state.calendar.month - 2, 1);
+    const { data: previousReport } = await db
+      .from('calendar_reports')
+      .select('*')
+      .eq('client_id', uid)
+      .eq('month', previous.getMonth() + 1)
+      .eq('year', previous.getFullYear())
+      .maybeSingle();
+    state.calendar.report = previousReport || null;
+  }
+}
+
+async function loadChatData() {
+  const uid = state.session.user.id;
+  let { data: thread, error } = await db.from('chat_threads').select('*').eq('client_id', uid).maybeSingle();
+  if (error) throw error;
+  if (!thread) {
+    state.chat = { threadId: null, messages: [], channel: state.chat.channel };
+    return;
+  }
+  const { data: messages, error: messagesError } = await db
+    .from('chat_messages')
+    .select('*')
+    .eq('thread_id', thread.id)
+    .order('created_at', { ascending: true });
+  if (messagesError) throw messagesError;
+  state.chat.threadId = thread.id;
+  state.chat.messages = messages || [];
+  await db.rpc('mark_thread_read', { p_as: 'client' });
+  subscribeChat();
+}
+
+function subscribeChat() {
+  if (!db || state.chat.channel || !state.session?.user) return;
+  const uid = state.session.user.id;
+  state.chat.channel = db
+    .channel(`portal-chat-${uid}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `client_id=eq.${uid}` },
+      (payload) => {
+        if (state.view !== 'chat') {
+          toast(t('chat.sent'));
+          return;
+        }
+        const message = payload.new;
+        if (state.chat.messages.some((item) => item.id === message.id)) return;
+        state.chat.messages.push(message);
+        updateChatMessages();
+      }
+    )
+    .subscribe();
+}
+
+function updateChatMessages() {
+  const container = document.getElementById('chat-messages');
+  if (!container) return;
+  container.innerHTML = state.chat.messages.length
+    ? state.chat.messages
+        .map(
+          (message) =>
+            `<div class="msg ${message.sender_role === 'client' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'client' ? t('chat.you') : t('chat.manager'))} · ${esc(dateTime(message.created_at))}</small></div>`
+        )
+        .join('')
+    : `<div class="empty">${esc(t('chat.noMessages'))}</div>`;
+  container.scrollTop = container.scrollHeight;
+}
+
+function subscribeUpdates() {
+  if (!db || state.updatesChannel || !state.session?.user) return;
+  const uid = state.session.user.id;
+  state.updatesChannel = db
+    .channel(`portal-updates-${uid}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'services', filter: `client_id=eq.${uid}` }, () => {
+      if (['dashboard', 'feedback'].includes(state.view)) navigate(state.view);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `client_id=eq.${uid}` }, () => {
+      if (['dashboard', 'invoices', 'invoice'].includes(state.view)) navigate(state.view, state.params);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_posts', filter: `client_id=eq.${uid}` }, () => {
+      if (state.view === 'calendar') navigate('calendar');
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_months', filter: `client_id=eq.${uid}` }, () => {
+      if (state.view === 'calendar') navigate('calendar');
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_reports', filter: `client_id=eq.${uid}` }, () => {
+      if (state.view === 'calendar') navigate('calendar');
+    })
+    .subscribe();
+}
+
+function setupHelp() {
+  initHelpBot({
+    onOpenChat: () => {
+      if (state.session) navigate('chat');
+      else toast(t('common.signInAgain'), 'error');
+    },
+  }).then(() => {
+    state.helpReady = true;
+  });
+}
+
+async function handleSession(session) {
+  if (!session) {
+    state.session = null;
+    state.profile = null;
+    state.loginError = '';
+    state.recovery = false;
+    closeModal();
+    renderLogin();
+    return;
+  }
+
+  state.session = session;
+  try {
+    const profile = await loadProfile();
+    if (!profile) {
+      await db.auth.signOut();
+      state.loginError = t('auth.loginError');
+      renderLogin();
+      return;
+    }
+    if (profile.role === 'admin') {
+      await db.auth.signOut();
+      state.loginError = t('auth.adminWrongDoor');
+      renderLogin();
+      return;
+    }
+    await loadSettings();
+    applyPreferences();
+    if (profile.must_change_password) {
+      renderChangePassword();
+    } else {
+      renderShell();
+      subscribeUpdates();
+      if (!state.helpReady) setupHelp();
+      await navigate('dashboard');
+    }
+  } catch (error) {
+    console.error(error);
+    toast(t('common.somethingWrong'), 'error');
+    renderLogin();
+  }
+}
+
+async function navigate(view, params = {}) {
+  if (!db || !state.session) return;
+  if (state.chat.channel) {
+    db.removeChannel(state.chat.channel);
+    state.chat.channel = null;
+  }
+  state.view = view;
+  state.params = params;
+  state.loading = true;
+  closeModal();
+  renderShell();
+  try {
+    await loadView(view);
+  } catch (error) {
+    console.error(error);
+    toast(t('common.somethingWrong'), 'error');
+  }
+  state.loading = false;
+  renderShell();
+  if (view === 'chat') {
+    const container = document.getElementById('chat-messages');
+    if (container) container.scrollTop = container.scrollHeight;
+  }
+}
+
+async function signIn(email, password) {
+  state.loginError = '';
+  const { data, error } = await db.auth.signInWithPassword({ email, password });
+  if (error) {
+    state.loginError = t('auth.loginError');
+    renderLogin();
+    return;
+  }
+  if (data.session) await handleSession(data.session);
+}
+
+async function changePassword(password, confirm) {
+  if (password.length < 8) {
+    state.loginError = t('auth.passwordShort');
+    renderChangePassword();
+    return;
+  }
+  if (password !== confirm) {
+    state.loginError = t('auth.passwordMismatch');
+    renderChangePassword();
+    return;
+  }
+  const { error } = await db.auth.updateUser({ password });
+  if (error) {
+    state.loginError = error.message;
+    renderChangePassword();
+    return;
+  }
+  const { error: rpcError } = await db.rpc('complete_password_change');
+  if (rpcError) {
+    state.loginError = rpcError.message;
+    renderChangePassword();
+    return;
+  }
+  state.loginError = '';
+  const profile = await loadProfile();
+  state.profile = profile;
+  toast(t('auth.passwordChanged'));
+  renderShell();
+  subscribeUpdates();
+  await navigate('dashboard');
+}
+
+async function sendChat(body) {
+  if (!state.chat.threadId || !body.trim()) return;
+  const message = body.trim();
+  const { error } = await db.from('chat_messages').insert({
+    thread_id: state.chat.threadId,
+    client_id: state.session.user.id,
+    sender_id: state.session.user.id,
+    sender_role: 'client',
+    body: message,
+  });
+  if (error) {
+    toast(t('chat.failed'), 'error');
+    return;
+  }
+  toast(t('chat.sent'));
+}
+
+async function approvePost(postId, status, comment = '') {
+  const { error } = await db.rpc('respond_to_calendar_post', {
+    p_post_id: postId,
+    p_status: status,
+    p_comment: comment,
+  });
+  if (error) {
+    toast(t('common.somethingWrong'), 'error');
+    return;
+  }
+  closeModal();
+  toast(status === 'approved' ? t('calendar.approvedNote') : t('calendar.changeNote'));
+  await loadCalendarData();
+  renderShell();
+}
+
+async function submitFeedback(form) {
+  const serviceId = form.dataset.service;
+  const rating = state.starDraft[serviceId] || 0;
+  if (!rating) {
+    toast(t('common.required'), 'error');
+    return;
+  }
+  const liked = form.querySelector('[name="liked"]').value.trim();
+  const improve = form.querySelector('[name="improve"]').value.trim();
+  const { error } = await db.from('feedback').insert({
+    client_id: state.session.user.id,
+    service_id: serviceId,
+    rating,
+    liked: liked || null,
+    improve: improve || null,
+  });
+  if (error) {
+    toast(t('common.somethingWrong'), 'error');
+    return;
+  }
+  toast(t('feedback.thanks'));
+  await navigate('feedback');
+}
+
+async function raiseQuery(form) {
+  const serviceId = form.dataset.service || null;
+  const subject = form.querySelector('[name="subject"]').value.trim();
+  const body = form.querySelector('[name="body"]').value.trim();
+  if (!subject || !body) {
+    toast(t('common.required'), 'error');
+    return;
+  }
+  const { error } = await db.rpc('raise_query', {
+    p_service_id: serviceId || null,
+    p_subject: subject,
+    p_body: body,
+  });
+  if (error) {
+    toast(t('common.somethingWrong'), 'error');
+    return;
+  }
+  closeModal();
+  toast(t('query.sent'));
+}
+
+function openPostModal(postId) {
+  const post = state.calendar.posts.find((item) => item.id === postId);
+  if (!post) return;
+  const status = post.status === 'approved'
+    ? `<span class="chip chip-green">${esc(t('calendar.approved'))}</span>`
+    : post.status === 'change_requested'
+      ? `<span class="chip chip-amber">${esc(t('calendar.changeRequested'))}</span>`
+      : `<span class="chip">${esc(t('calendar.pending'))}</span>`;
+  const actions = post.status === 'pending'
+    ? `<div class="post-actions">
+        <button type="button" class="btn btn-primary" data-action="approve-post" data-id="${esc(post.id)}">${icon('check')} ${esc(t('calendar.approve'))}</button>
+        <button type="button" class="btn btn-outline" data-action="ask-change" data-id="${esc(post.id)}">${esc(t('calendar.askChange'))}</button>
+      </div>`
+    : post.status === 'change_requested'
+      ? `<p class="small muted">${esc(post.client_comment || '')}</p>`
+      : `<p class="small muted">${esc(t('calendar.approvedNote'))}</p>`;
+  openModal(`
+    <div class="modal-head">
+      <div><h2>${esc(post.title)}</h2><p>${esc(t('calendar.postTitle', { day: post.day }))}</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+    </div>
+    <div class="post-detail">
+      ${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}" loading="lazy">` : ''}
+      <div style="display:flex;align-items:center;gap:8px">${status}</div>
+      ${post.caption ? `<p class="small muted">${esc(post.caption)}</p>` : ''}
+      ${actions}
+      <div id="change-box" class="hidden">
+        <div class="field"><label>${esc(t('calendar.commentLabel'))}</label><textarea id="change-comment" placeholder="${esc(t('calendar.commentPlaceholder'))}"></textarea></div>
+        <button type="button" class="btn btn-primary btn-block" data-action="submit-change" data-id="${esc(post.id)}">${esc(t('calendar.submitChange'))}</button>
+      </div>
+    </div>
+  `);
+}
+
+function openRaiseQueryModal(serviceId) {
+  const service = state.services.find((item) => item.id === serviceId);
+  openModal(`
+    <div class="modal-head">
+      <div><h2>${esc(t('query.title'))}</h2><p>${esc(t('query.lead'))}</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+    </div>
+    <form class="stack" data-form="query" data-service="${esc(serviceId || '')}">
+      ${service ? `<p class="small muted">${esc(service.name)}</p>` : ''}
+      <div class="field"><label>${esc(t('query.subject'))}</label><input name="subject" type="text" placeholder="${esc(t('query.subjectPlaceholder'))}" required></div>
+      <div class="field"><label>${esc(t('query.body'))}</label><textarea name="body" placeholder="${esc(t('query.bodyPlaceholder'))}" required></textarea></div>
+      <button type="submit" class="btn btn-primary">${esc(t('query.submit'))}</button>
+    </form>
+  `);
+}
+
+function handleClick(event) {
+  const actionEl = event.target.closest('[data-action]');
+  if (!actionEl) return;
+  event.preventDefault();
+  const action = actionEl.dataset.action;
+
+  if (action === 'nav') {
+    const view = actionEl.dataset.view;
+    if (view === 'help') {
+      window.ZSPortalHelp?.toggle();
+      return;
+    }
+    navigate(view);
+    return;
+  }
+
+  if (action === 'logout') {
+    db.auth.signOut();
+    return;
+  }
+
+  if (action === 'theme') {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('zs-theme', next);
+    if (state.profile) db.from('profiles').update({ theme: next }).eq('id', state.profile.id).then(() => {});
+    renderShell();
+    if (!state.session) renderLogin();
+    return;
+  }
+
+  if (action === 'lang') {
+    const lang = actionEl.dataset.lang === 'hi' ? 'hi' : 'en';
+    setLanguage(lang);
+    localStorage.setItem('zs-lang', lang);
+    if (state.profile) db.from('profiles').update({ language: lang }).eq('id', state.profile.id).then(() => {});
+    if (!state.session) renderLogin();
+    else renderShell();
+    refreshHelpLanguage();
+    return;
+  }
+
+  if (action === 'help') {
+    window.ZSPortalHelp?.toggle();
+    return;
+  }
+
+  if (action === 'toggle-password') {
+    const target = document.getElementById(actionEl.dataset.target);
+    if (target) {
+      const showing = target.type === 'text';
+      target.type = showing ? 'password' : 'text';
+      actionEl.textContent = showing ? t('common.show') : t('common.hide');
+    }
+    return;
+  }
+
+  if (action === 'forgot') {
+    const email = document.getElementById('login-email')?.value?.trim();
+    if (!email) {
+      toast(t('common.required'), 'error');
+      return;
+    }
+    db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' }).then(({ error }) => {
+      toast(error ? t('common.somethingWrong') : t('auth.resetSent'), error ? 'error' : '');
+    });
+    return;
+  }
+
+  if (action === 'open-invoice') {
+    navigate('invoice', { id: actionEl.dataset.id });
+    return;
+  }
+
+  if (action === 'back') {
+    navigate('invoices');
+    return;
+  }
+
+  if (action === 'calendar-prev' || action === 'calendar-next') {
+    const delta = action === 'calendar-prev' ? -1 : 1;
+    const date = new Date(state.calendar.year, state.calendar.month - 1 + delta, 1);
+    state.calendar.month = date.getMonth() + 1;
+    state.calendar.year = date.getFullYear();
+    navigate('calendar');
+    return;
+  }
+
+  if (action === 'open-post') {
+    openPostModal(actionEl.dataset.id);
+    return;
+  }
+
+  if (action === 'approve-post') {
+    approvePost(actionEl.dataset.id, 'approved');
+    return;
+  }
+
+  if (action === 'ask-change') {
+    const box = document.getElementById('change-box');
+    if (box) box.classList.remove('hidden');
+    return;
+  }
+
+  if (action === 'submit-change') {
+    const comment = document.getElementById('change-comment')?.value?.trim() || '';
+    if (!comment) {
+      toast(t('common.required'), 'error');
+      return;
+    }
+    approvePost(actionEl.dataset.id, 'change_requested', comment);
+    return;
+  }
+
+  if (action === 'raise-query') {
+    openRaiseQueryModal(actionEl.dataset.service);
+    return;
+  }
+
+  if (action === 'close-modal') {
+    closeModal();
+    return;
+  }
+
+  if (action === 'copy') {
+    const value = actionEl.dataset.copy || '';
+    navigator.clipboard?.writeText(value).then(() => toast(t('common.copied'))).catch(() => toast(t('common.somethingWrong'), 'error'));
+    return;
+  }
+
+  if (action === 'star') {
+    const service = actionEl.dataset.service;
+    const rating = Number(actionEl.dataset.rating || 0);
+    state.starDraft[service] = rating;
+    const group = actionEl.closest('.stars');
+    if (group) {
+      group.querySelectorAll('.star').forEach((star) => {
+        star.classList.toggle('active', Number(star.dataset.rating) <= rating);
+      });
+    }
+    const form = group?.parentElement?.querySelector('form');
+    const button = form?.querySelector('button[type="submit"]');
+    if (button) button.disabled = false;
+    return;
+  }
+}
+
+function handleSubmit(event) {
+  const form = event.target.closest('[data-form]');
+  if (!form) return;
+  event.preventDefault();
+  const type = form.dataset.form;
+
+  if (type === 'login') {
+    const email = form.querySelector('[name="email"]').value.trim();
+    const password = form.querySelector('[name="password"]').value;
+    signIn(email, password);
+    return;
+  }
+
+  if (type === 'change-password') {
+    const password = form.querySelector('[name="password"]').value;
+    const confirm = form.querySelector('[name="confirm"]').value;
+    changePassword(password, confirm);
+    return;
+  }
+
+  if (type === 'chat') {
+    const input = form.querySelector('[name="body"]');
+    const body = input.value;
+    input.value = '';
+    sendChat(body);
+    return;
+  }
+
+  if (type === 'feedback') {
+    submitFeedback(form);
+    return;
+  }
+
+  if (type === 'query') {
+    raiseQuery(form);
+  }
+}
+
+async function boot() {
+  applyPreferences();
+  if (!configured) {
+    renderSetup();
+    return;
+  }
+
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      state.recovery = true;
+      state.loginError = '';
+      renderChangePassword();
+      return;
+    }
+    if (event === 'SIGNED_OUT') {
+      handleSession(null);
+    }
+  });
+
+  const { data } = await db.auth.getSession();
+  if (data.session) {
+    await handleSession(data.session);
+  } else if (location.hash.includes('type=recovery')) {
+    state.recovery = true;
+    renderChangePassword();
+  } else {
+    renderLogin();
+    setupHelp();
+  }
+}
+
+document.addEventListener('click', handleClick);
+document.addEventListener('submit', handleSubmit);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeModal();
+});
+
+boot();
