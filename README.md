@@ -110,15 +110,24 @@ Then set the custom domain to `my.zstech.space` in GitHub Pages and enable **Enf
 
 ## 8. Cloudinary setup
 
-In Cloudinary, create an **unsigned upload preset** for invoices and the UPI QR image. In the admin Settings screen, enter:
+Invoices and the UPI QR image are stored on Cloudinary. The portal only stores the public URL.
 
-- Cloud name
-- Unsigned upload preset
-- WhatsApp number
-- UPI ID
-- UPI QR image upload
+1. Create a free account at <https://cloudinary.com>.
+2. Open **Settings → Upload → Upload presets → Add upload preset**.
+3. Name it `zstech_portal`.
+4. Set **Signing mode** to **Unsigned**.
+5. Optional: set a folder such as `zstech-portal`, and restrict allowed formats to images and PDFs.
+6. Save the preset.
+7. In the portal admin → **Settings**, enter:
+   - Cloudinary cloud name (from the Cloudinary dashboard)
+   - Unsigned upload preset (`zstech_portal`)
+   - WhatsApp number
+   - UPI ID
+8. Save. The admin can now upload invoice files and the UPI QR from the portal.
 
-Invoices are uploaded to Cloudinary from the admin panel; the portal stores only the public URL.
+Unsigned uploads are used so no secret key ever reaches the browser. Keep the preset limited to the formats and file size you need. You can also upload manually in Cloudinary and paste the URL into the invoice form instead.
+
+The demo invoice and demo UPI QR are bundled with the portal, so you can test everything before Cloudinary is connected.
 
 ## Security model
 
