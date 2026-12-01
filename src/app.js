@@ -801,10 +801,20 @@ function renderMore() {
       ${quickButton('files', t('dashboard.viewFiles'), 'files')}
       ${quickButton('gift', t('dashboard.viewReferrals'), 'referrals')}
       ${quickButton('star', t('dashboard.viewFeedback'), 'feedback')}
-      ${quickButton('help', t('common.help'), 'help')}
+      ${quickButton('help', t('help.title'), 'help')}
     </div>
     <button type="button" class="btn btn-outline btn-block" style="margin-top:18px" data-action="logout">${icon('logout')} ${esc(t('common.logout'))}</button>
   `;
+}
+
+function renderCurrentScreen() {
+  if (!state.session) {
+    renderLogin();
+  } else if (state.profile?.must_change_password) {
+    renderChangePassword();
+  } else {
+    renderShell();
+  }
 }
 
 async function loadSettings() {
@@ -1292,8 +1302,7 @@ function handleClick(event) {
     document.documentElement.dataset.theme = next;
     localStorage.setItem('zs-theme', next);
     if (state.profile) db.from('profiles').update({ theme: next }).eq('id', state.profile.id).then(() => {});
-    renderShell();
-    if (!state.session) renderLogin();
+    renderCurrentScreen();
     return;
   }
 
@@ -1302,8 +1311,7 @@ function handleClick(event) {
     setLanguage(lang);
     localStorage.setItem('zs-lang', lang);
     if (state.profile) db.from('profiles').update({ language: lang }).eq('id', state.profile.id).then(() => {});
-    if (!state.session) renderLogin();
-    else renderShell();
+    renderCurrentScreen();
     refreshHelpLanguage();
     return;
   }

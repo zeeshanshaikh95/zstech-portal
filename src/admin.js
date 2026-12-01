@@ -226,7 +226,7 @@ function renderOverview() {
     const left = daysLeft(service.expires_at);
     return left !== null && left <= 30;
   }).slice(0, 8);
-  const unread = state.chatThreads.filter((thread) => thread.unread > 0).slice(0, 6);
+  const recent = state.chatThreads.slice(0, 6);
   return `
     <div class="admin-grid">
       <div class="admin-stat"><span>${esc(t('admin.newClients'))}</span><strong>${state.clients.length}</strong></div>
@@ -240,7 +240,7 @@ function renderOverview() {
     </section>
     <section class="admin-section">
       <h2>${esc(t('admin.recentChat'))}</h2>
-      ${unread.length ? `<div class="admin-list">${unread.map((thread) => `<button type="button" class="admin-item" data-action="open-thread" data-client="${esc(thread.client_id)}"><div class="admin-item-main"><strong>${esc(thread.business_name || thread.full_name)}</strong><small>${esc(thread.last_message || '')} · ${esc(dateTime(thread.last_at))}</small></div><span class="thread-unread">${thread.unread}</span></button>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
+      ${recent.length ? `<div class="admin-list">${recent.map((thread) => `<button type="button" class="admin-item" data-action="open-thread" data-client="${esc(thread.client_id)}"><div class="admin-item-main"><strong>${esc(thread.business_name || thread.full_name)}</strong><small>${esc(thread.last_message || '')} · ${esc(dateTime(thread.last_at))}</small></div>${thread.unread ? `<span class="thread-unread">${thread.unread}</span>` : ''}</button>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
     </section>
   `;
 }
@@ -753,13 +753,7 @@ function subscribeAdminChat() {
           container.scrollTop = container.scrollHeight;
         }
         loadChatThreads().then(() => {
-          if (state.view === 'chat') {
-            const list = document.querySelector('.admin-thread-list');
-            if (list) {
-              // Re-render the thread list only.
-              list.outerHTML = renderChatAdmin().match(/<div class="admin-thread-list">[\s\S]*?<\/div>\s*<div class="admin-chat-panel">/)?.[0]?.replace(/\s*<div class="admin-chat-panel">$/, '') || list.outerHTML;
-            }
-          }
+          if (state.view === 'chat') renderShell();
         });
       }
     })
@@ -818,7 +812,7 @@ async function createClient(form) {
 
 async function uploadToCloudinary(file) {
   const { cloudinary_cloud_name: cloud, cloudinary_upload_preset: preset } = state.settings;
-  if (!cloud || !preset) throw new Error(t('admin.uploadPreset'));
+  if (!cloud || !preset) throw new Error(t('admin.cloudinaryFirst'));
   const body = new FormData();
   body.append('file', file);
   body.append('upload_preset', preset);

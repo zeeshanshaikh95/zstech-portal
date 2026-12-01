@@ -1,0 +1,4 @@
+project_id = "thovgqchnwutunufmeml"
+
+[functions.admin-create-client]
+verify_jwt = true
