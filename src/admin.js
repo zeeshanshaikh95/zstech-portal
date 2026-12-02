@@ -1780,8 +1780,12 @@ async function createInvoice(payload) {
   await db.from('admin_settings').update({ next_invoice_number: nextNumber }).eq('id', 1);
   state.settings.next_invoice_number = nextNumber;
   await loadInvoices('');
+  let renewal = null;
+  if (data.status === 'paid') {
+    try { renewal = await applyInvoiceRenewal(data); } catch (error) { console.warn('Renewal sync failed', error); }
+  }
   const client = state.clients.find((item) => item.id === data.client_id);
-  return { ...data, client_name: client?.business_name || client?.full_name || '' };
+  return { ...data, client_name: client?.business_name || client?.full_name || '', renewal };
 }
 
 async function updateInvoice(id, payload) {
@@ -1795,8 +1799,12 @@ async function updateInvoice(id, payload) {
   }
   const { data, error } = await db.from('invoices').update(row).eq('id', id).select('*').single();
   if (error) throw error;
+  let renewal = null;
+  if (data.status === 'paid' && current.status !== 'paid') {
+    try { renewal = await applyInvoiceRenewal(data); } catch (error) { console.warn('Renewal sync failed', error); }
+  }
   await loadInvoices('');
-  return data;
+  return { ...data, renewal };
 }
 
 async function deleteInvoice(id) {
@@ -1881,10 +1889,57 @@ async function addService(form) {
   navigate('services');
 }
 
+function addRenewalPeriod(date, renewalType) {
+  const next = new Date(date);
+  if (renewalType === 'yearly') next.setFullYear(next.getFullYear() + 1);
+  else next.setMonth(next.getMonth() + 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+}
+
+async function applyInvoiceRenewal(invoice) {
+  if (!invoice || invoice.renewal_applied_at) return null;
+  let serviceId = invoice.service_id || null;
+  if (!serviceId && invoice.project_id) {
+    const { data: project } = await db.from('projects').select('service_id').eq('id', invoice.project_id).maybeSingle();
+    serviceId = project?.service_id || null;
+  }
+  if (!serviceId) return null;
+
+  const { data: service } = await db.from('services').select('*').eq('id', serviceId).maybeSingle();
+  if (!service || service.renewal_type === 'none') return null;
+
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const currentExpiry = service.expires_at ? new Date(`${service.expires_at}T12:00:00`) : new Date(today);
+  const base = currentExpiry.getTime() < today.getTime() ? today : currentExpiry;
+  const nextExpiry = addRenewalPeriod(base, service.renewal_type);
+
+  const { error: serviceError } = await db.from('services').update({
+    expires_at: nextExpiry,
+    status: 'active',
+  }).eq('id', service.id);
+  if (serviceError) throw serviceError;
+
+  const { error: invoiceError } = await db.from('invoices').update({ renewal_applied_at: new Date().toISOString() }).eq('id', invoice.id);
+  if (invoiceError) throw invoiceError;
+
+  return { service, expiresAt: nextExpiry };
+}
+
 async function markPaid(id) {
-  const { error } = await db.from('invoices').update({ status: 'paid', payment_stage: 'full', due_amount: 0, paid_at: new Date().toISOString() }).eq('id', id);
+  const { data: updated, error } = await db.from('invoices')
+    .update({ status: 'paid', payment_stage: 'full', due_amount: 0, paid_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('*')
+    .single();
   if (error) { toast(error.message, 'error'); return; }
-  toast(t('admin.invoicePaid'));
+  let renewal = null;
+  try {
+    renewal = await applyInvoiceRenewal(updated);
+  } catch (renewalError) {
+    console.warn('Renewal sync failed', renewalError);
+  }
+  toast(renewal ? `Invoice paid. ${renewal.service.name} renewed to ${shortDate(renewal.expiresAt)}.` : t('admin.invoicePaid'));
   await loadInvoices('');
   renderShell();
 }
@@ -2964,10 +3019,11 @@ async function saveInvoiceForm(form, id) {
     file_type: fileType,
   };
   try {
-    if (id) await updateInvoice(id, payload);
-    else await createInvoice(payload);
+    const saved = id ? await updateInvoice(id, payload) : await createInvoice(payload);
     closeModal();
-    toast(id ? 'Invoice saved' : 'Invoice created');
+    toast(saved?.renewal
+      ? `Invoice saved. ${saved.renewal.service.name} renewed to ${shortDate(saved.renewal.expiresAt)}.`
+      : id ? 'Invoice saved' : 'Invoice created');
     await loadInvoices('');
     navigate('invoices');
   } catch (error) {
