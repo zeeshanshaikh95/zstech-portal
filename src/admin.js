@@ -2123,6 +2123,7 @@ function openInvoiceModal(invoice = null, presetClient = '', presetProject = '')
           <input id="invoice-file-input" class="file-picker-input" name="invoice_file" type="file" accept="image/*,.pdf">
           <label class="btn btn-outline btn-sm" for="invoice-file-input">${currentFileName ? 'Replace invoice file' : 'Choose invoice file'}</label>
           <span class="file-picker-name" data-file-picker-name>${currentFileName ? `Attached: ${currentFileName}` : 'No file attached yet'}</span>
+          ${currentFileName && invoice ? `<button type="button" class="icon-btn" data-action="view-invoice-file" data-id="${esc(invoice.id)}" title="View invoice file" aria-label="View invoice file">${icon('eye')}</button>` : ''}
         </div>
         <small>Pick the file from your computer. It is stored privately in Supabase and only the client selected above can open it in their portal. You do not need to upload it again when editing.</small>
       </div>
@@ -2471,6 +2472,14 @@ function handleClick(event) {
     askConfirm('Delete invoice?', `Delete ${invoice.invoice_number}? This cannot be undone.`, async () => {
       try { await deleteInvoice(invoice.id); toast('Invoice deleted'); navigate('invoices'); } catch (error) { toast(error.message, 'error'); }
     }, true);
+    return;
+  }
+  if (action === 'view-invoice-file') {
+    const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id);
+    if (!invoice) return;
+    openInvoiceFile(invoice).then((opened) => {
+      if (!opened) toast('No invoice file attached yet.', 'error');
+    });
     return;
   }
   if (action === 'invoice-pdf' || action === 'invoice-print') {
