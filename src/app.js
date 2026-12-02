@@ -1325,14 +1325,14 @@ function openPostModal(postId) {
     : post.status === 'change_requested'
       ? `<span class="chip chip-amber">${esc(t('calendar.changeRequested'))}</span>`
       : `<span class="chip">${esc(t('calendar.pending'))}</span>`;
-  const actions = post.status === 'pending'
-    ? `<div class="post-actions">
-        <button type="button" class="btn btn-primary" data-action="approve-post" data-id="${esc(post.id)}">${icon('check')} ${esc(t('calendar.approve'))}</button>
-        <button type="button" class="btn btn-outline" data-action="ask-change" data-id="${esc(post.id)}">${esc(t('calendar.askChange'))}</button>
-      </div>`
-    : post.status === 'change_requested'
-      ? `<p class="small muted">${esc(post.client_comment || '')}</p>`
-      : `<p class="small muted">${esc(t('calendar.approvedNote'))}</p>`;
+  const actions = `<div class="field" style="margin-top:12px">
+    <label>Your decision</label>
+    <select id="post-decision" data-post-id="${esc(post.id)}">
+      <option value="approved" ${post.status === 'approved' ? 'selected' : ''}>${esc(t('calendar.approved'))}</option>
+      <option value="unapproved" ${post.status !== 'approved' ? 'selected' : ''}>Unapproved</option>
+    </select>
+    <small>You can change this decision anytime.</small>
+  </div>`;
   openModal(`
     <div class="modal-head">
       <div><h2>${esc(post.title)}</h2><p>${esc(t('calendar.postTitle', { day: post.day }))}</p></div>
@@ -1343,12 +1343,12 @@ function openPostModal(postId) {
       <div style="display:flex;align-items:center;gap:8px">${status}</div>
       ${post.caption ? `<p class="small muted">${esc(post.caption)}</p>` : ''}
       ${actions}
-      <div id="change-box" class="hidden">
-        <div class="field"><label>${esc(t('calendar.commentLabel'))}</label><textarea id="change-comment" placeholder="${esc(t('calendar.commentPlaceholder'))}"></textarea></div>
-        <button type="button" class="btn btn-primary btn-block" data-action="submit-change" data-id="${esc(post.id)}">${esc(t('calendar.submitChange'))}</button>
-      </div>
     </div>
   `);
+  document.getElementById('post-decision')?.addEventListener('change', (event) => {
+    const decision = event.target.value;
+    approvePost(post.id, decision === 'approved' ? 'approved' : 'change_requested', decision === 'approved' ? '' : 'Client marked this post as unapproved.');
+  });
 }
 
 function openRaiseQueryModal(serviceId) {
