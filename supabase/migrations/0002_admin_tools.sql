@@ -1,4 +1,4 @@
--- ZS Tech Client Portal — admin tools (leads, projects, invoices, content, social, security)
+﻿-- ZS Tech Client Portal â€” admin tools (leads, projects, invoices, content, social, security)
 -- Adds the old demo admin's agency features on top of the Supabase portal.
 
 -- ---------- client CRM fields ----------
@@ -209,8 +209,9 @@ select * from (values
   ('services', 'Social Media', 'Content, calendars and approvals', 'Monthly content plans, reels and reports, approved through your portal.', 3),
   ('services', 'SEO & Growth', 'Be found by the right customers', 'Technical SEO, local search and content that compounds over time.', 4),
   ('testimonials', 'Glow by Parveen', 'Handmade skincare, Mumbai', 'The portal makes approvals and invoices simple. We always know what is happening next.', 1),
-  ('testimonials', 'Blue Mirror', 'Salon and studio, Hyderabad', 'Clear updates, calm communication and work that looks expensive.', 2),
+  ('testimonials', 'Blue Miror', 'Salon and studio, Hyderabad', 'Clear updates, calm communication and work that looks expensive.', 2),
   ('faqs', 'How do payments work?', '', 'Invoices are paid by UPI. Scan the QR in your portal and the owner marks it paid after checking the bank.', 1),
   ('faqs', 'How do I approve content?', '', 'Open Calendar in your portal, tap a post and choose Approve or Ask for change.', 2)
 ) as seed(kind, title, subtitle, body, sort_order)
 where not exists (select 1 from public.site_content);
+

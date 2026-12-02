@@ -260,14 +260,14 @@ async function main() {
   const glow = await ensureProfile(glowUser.user, 'client', 'Parveen', 'Glow by Parveen', glowUser.created);
   log(glowUser.created ? 'Glow by Parveen account created' : 'Glow by Parveen already exists');
 
-  const blueUser = await ensureUser('bluemirror@zstech.space', demoPassword, {
+  const blueUser = await ensureUser('bluemiror@zstech.space', demoPassword, {
     role: 'client',
-    full_name: 'Blue Mirror',
-    business_name: 'Blue Mirror',
+    full_name: 'Blue Miror',
+    business_name: 'Blue Miror',
     must_change_password: true,
   });
-  const blue = await ensureProfile(blueUser.user, 'client', 'Blue Mirror', 'Blue Mirror', blueUser.created);
-  log(blueUser.created ? 'Blue Mirror account created' : 'Blue Mirror already exists');
+  const blue = await ensureProfile(blueUser.user, 'client', 'Blue Miror', 'Blue Miror', blueUser.created);
+  log(blueUser.created ? 'Blue Miror account created' : 'Blue Miror already exists');
 
   await ensureThread(glow.id);
   await ensureThread(blue.id);
@@ -362,10 +362,10 @@ async function main() {
     notes: 'Website project closed. 10% bank payout due.',
   });
 
-  // Blue Mirror
+  // Blue Miror
   const blueWebsite = await addService(blue.id, {
     service_type: 'website',
-    name: 'Blue Mirror Website',
+    name: 'Blue Miror Website',
     stage_index: 1,
     progress: 30,
     status: 'active',
@@ -375,7 +375,7 @@ async function main() {
   });
   const blueSocial = await addService(blue.id, {
     service_type: 'social_media',
-    name: 'Blue Mirror Social',
+    name: 'Blue Miror Social',
     stage_index: 2,
     progress: 65,
     status: 'active',
@@ -385,7 +385,7 @@ async function main() {
   });
   const blueBrand = await addService(blue.id, {
     service_type: 'brand_design',
-    name: 'Blue Mirror Brand',
+    name: 'Blue Miror Brand',
     stage_index: 3,
     progress: 100,
     status: 'completed',
@@ -437,7 +437,7 @@ async function main() {
   ]);
 
   await addChat(blue.id, admin.user.id, [
-    { from: 'admin', body: 'Welcome to ZS Tech, Blue Mirror. This is your private chat with your manager.' },
+    { from: 'admin', body: 'Welcome to ZS Tech, Blue Miror. This is your private chat with your manager.' },
     { from: 'client', body: 'Can we change the home page photo? I donâ€™t like the current one.', readByAdmin: false },
   ]);
 
@@ -486,18 +486,18 @@ async function main() {
 
   await supabase.from('leads').insert([
     { company: 'Mariyam Beauty', contact_name: 'Amrin', phone: '9000000010', email: 'amrin@mariyam.in', services: ['Custom Websites', 'Social Media'], source: 'Instagram', status: 'new', follow_up: day(3), quote_tier: 'standard', budget: 28000, notes: 'Wants a new site and reels.' },
-    { company: 'Black Swan Studio', contact_name: 'Rhea', phone: '9000000011', email: 'rhea@blackswan.in', services: ['Social Media', 'SEO & Growth'], source: 'Referral', status: 'contacted', follow_up: day(7), quote_tier: 'minimum', budget: 14000, notes: 'Referred by Blue Mirror.' },
+    { company: 'Black Swan Studio', contact_name: 'Rhea', phone: '9000000011', email: 'rhea@blackswan.in', services: ['Social Media', 'SEO & Growth'], source: 'Referral', status: 'contacted', follow_up: day(7), quote_tier: 'minimum', budget: 14000, notes: 'Referred by Blue Miror.' },
     { company: 'UV Interiors', contact_name: 'Karan', phone: '9000000012', email: 'karan@uv.in', services: ['Business Apps', 'Custom Systems'], source: 'Website', status: 'proposal', follow_up: day(10), quote_tier: 'standard', budget: 0, notes: 'Needs a quotation app. Custom quote.' },
   ]);
 
   await supabase.from('projects').insert([
     { client_id: glow.id, name: 'Glow storefront', services: ['Custom Websites', 'Social Media'], budget: 28000, quote_tier: 'standard', start_date: day(-30), due_date: day(12), description: 'Store design, product pages and launch content.', status: 'in-progress', progress: 55 },
-    { client_id: blue.id, name: 'Blue Mirror website', services: ['Custom Websites'], budget: 20000, quote_tier: 'minimum', start_date: day(-20), due_date: day(-2), description: 'Salon website with booking enquiry form.', status: 'review', progress: 80 },
+    { client_id: blue.id, name: 'Blue Miror website', services: ['Custom Websites'], budget: 20000, quote_tier: 'minimum', start_date: day(-20), due_date: day(-2), description: 'Salon website with booking enquiry form.', status: 'review', progress: 80 },
   ]);
 
   await supabase.from('social_posts').insert([
     { title: 'Glow new season reel', platform: 'Instagram', post_date: day(2), status: 'scheduled', notes: 'Product close-ups and a soft voiceover.' },
-    { title: 'Blue Mirror bridal carousel', platform: 'Instagram', post_date: day(5), status: 'draft', notes: 'Use the approved testimonial.' },
+    { title: 'Blue Miror bridal carousel', platform: 'Instagram', post_date: day(5), status: 'draft', notes: 'Use the approved testimonial.' },
     { title: 'ZS Tech case study', platform: 'LinkedIn', post_date: day(-4), status: 'published', notes: 'Posted and performing well.' },
   ]);
 
@@ -507,7 +507,7 @@ async function main() {
     { kind: 'services', title: 'Social Media', subtitle: 'Content, calendars and approvals', body: 'Monthly content plans, reels and reports, approved through your portal.', sort_order: 3 },
     { kind: 'services', title: 'SEO & Growth', subtitle: 'Be found by the right customers', body: 'Technical SEO, local search and content that compounds over time.', sort_order: 4 },
     { kind: 'testimonials', title: 'Glow by Parveen', subtitle: 'Handmade skincare, Mumbai', body: 'The portal makes approvals and invoices simple. We always know what is happening next.', sort_order: 1 },
-    { kind: 'testimonials', title: 'Blue Mirror', subtitle: 'Salon and studio, Hyderabad', body: 'Clear updates, calm communication and work that looks expensive.', sort_order: 2 },
+    { kind: 'testimonials', title: 'Blue Miror', subtitle: 'Salon and studio, Hyderabad', body: 'Clear updates, calm communication and work that looks expensive.', sort_order: 2 },
     { kind: 'faqs', title: 'How do payments work?', subtitle: '', body: 'Invoices are paid by UPI. Scan the QR in your portal and the owner marks it paid after checking the bank.', sort_order: 1 },
     { kind: 'faqs', title: 'How do I approve content?', subtitle: '', body: 'Open Calendar in your portal, tap a post and choose Approve or Ask for change.', sort_order: 2 },
   ]);
@@ -533,7 +533,7 @@ async function main() {
   console.log('');
   log('Done');
   console.log('Admin:', adminEmail);
-  console.log('Demo clients: glowbyparveen@zstech.space, bluemirror@zstech.space');
+  console.log('Demo clients: glowbyparveen@zstech.space, bluemiror@zstech.space');
   console.log('Demo temp password: see DEMO_TEMP_PASSWORD in .env.local');
 }
 
@@ -541,4 +541,5 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
 

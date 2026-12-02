@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+﻿import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 
@@ -17,7 +17,7 @@ const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const demoEmails = ['glowbyparveen@zstech.space', 'bluemirror@zstech.space'];
+const demoEmails = ['glowbyparveen@zstech.space', 'bluemiror@zstech.space'];
 const password = env.DEMO_TEMP_PASSWORD;
 
 if (!password) throw new Error('Set DEMO_TEMP_PASSWORD in .env.local.');
@@ -81,3 +81,4 @@ for (const email of demoEmails) {
 }
 
 console.log('Done. Both demo clients will be asked to create a new password on first login.');
+

@@ -1,4 +1,4 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js';
+﻿import { t, setLanguage, getLanguage, list } from './i18n.js';
 import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js';
 import { initChatbot } from './admin-chatbot.js';
 import {
@@ -312,7 +312,7 @@ function renderShell() {
         <div class="admin-top">
           <div>
             <h1>${esc(t(`admin.${state.view === 'overview' ? 'dashboard' : state.view}`))}</h1>
-            <p>${esc(state.profile?.full_name || 'ZS Tech')} · ${esc(t('admin.title'))}</p>
+            <p>${esc(state.profile?.full_name || 'ZS Tech')} Â· ${esc(t('admin.title'))}</p>
           </div>
           <div class="top-actions">${topActions()}</div>
         </div>
@@ -411,7 +411,7 @@ function renderOverview() {
     </div>
 
     <section class="admin-section">
-      <div class="section-head"><h2>Revenue · last 6 months</h2><span class="muted small">Paid invoices, INR</span></div>
+      <div class="section-head"><h2>Revenue Â· last 6 months</h2><span class="muted small">Paid invoices, INR</span></div>
       <div class="revenue-chart">
         ${months.map((month) => `<div class="revenue-col"><span class="revenue-value">${month.total ? esc(inrValue(month.total)) : ''}</span><div class="revenue-bar"><span style="height:${Math.max(4, Math.round((month.total / max) * 100))}%"></span></div><small>${esc(month.label)}</small></div>`).join('')}
       </div>
@@ -423,25 +423,25 @@ function renderOverview() {
         ${upcoming.length ? `<div class="admin-list">${upcoming.map((project) => {
           const left = daysLeft(project.due_date);
           const client = state.clients.find((item) => item.id === project.client_id);
-          return `<button type="button" class="admin-item" data-action="edit-project" data-id="${esc(project.id)}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || '')} · due ${esc(shortDate(project.due_date))} · ${esc(label(project.status))}</small></div><span class="chip ${left !== null && left < 0 ? 'chip-red' : left !== null && left <= 7 ? 'chip-amber' : ''}">${left !== null && left < 0 ? `${Math.abs(left)}d overdue` : `${left}d left`}</span></button>`;
+          return `<button type="button" class="admin-item" data-action="edit-project" data-id="${esc(project.id)}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || '')} Â· due ${esc(shortDate(project.due_date))} Â· ${esc(label(project.status))}</small></div><span class="chip ${left !== null && left < 0 ? 'chip-red' : left !== null && left <= 7 ? 'chip-amber' : ''}">${left !== null && left < 0 ? `${Math.abs(left)}d overdue` : `${left}d left`}</span></button>`;
         }).join('')}</div>` : `<div class="empty">No project deadlines yet.</div>`}
       </section>
 
       <section class="admin-section">
         <div class="section-head"><h2>Leads needing a reply</h2><button type="button" class="textlink" data-action="nav" data-view="leads">Open pipeline</button></div>
-        ${newLeads.length ? `<div class="admin-list">${newLeads.slice(0, 5).map((lead) => `<button type="button" class="admin-item" data-action="edit-lead" data-id="${esc(lead.id)}"><div class="admin-item-main"><strong>${esc(lead.company)}</strong><small>${esc(lead.contact_name || '')} · ${esc(lead.source)} · ${esc((lead.services || []).join(' + '))}</small></div><span class="chip chip-amber">New</span></button>`).join('')}</div>` : `<div class="empty">No new leads.</div>`}
+        ${newLeads.length ? `<div class="admin-list">${newLeads.slice(0, 5).map((lead) => `<button type="button" class="admin-item" data-action="edit-lead" data-id="${esc(lead.id)}"><div class="admin-item-main"><strong>${esc(lead.company)}</strong><small>${esc(lead.contact_name || '')} Â· ${esc(lead.source)} Â· ${esc((lead.services || []).join(' + '))}</small></div><span class="chip chip-amber">New</span></button>`).join('')}</div>` : `<div class="empty">No new leads.</div>`}
       </section>
     </div>
 
     <div class="admin-split">
       <section class="admin-section">
         <div class="section-head"><h2>Expiring soon</h2><button type="button" class="textlink" data-action="nav" data-view="expiries">View expiries</button></div>
-        ${expiring.length ? `<div class="admin-list">${expiring.map((service) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(service.name)}</strong><small>${esc(service.business_name || service.full_name || '')} · expires ${esc(shortDate(service.expires_at))}</small></div><span class="chip ${daysLeft(service.expires_at) < 0 ? 'chip-red' : 'chip-amber'}">${daysLeft(service.expires_at)}d</span></div>`).join('')}</div>` : `<div class="empty">Nothing expiring in 30 days.</div>`}
+        ${expiring.length ? `<div class="admin-list">${expiring.map((service) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(service.name)}</strong><small>${esc(service.business_name || service.full_name || '')} Â· expires ${esc(shortDate(service.expires_at))}</small></div><span class="chip ${daysLeft(service.expires_at) < 0 ? 'chip-red' : 'chip-amber'}">${daysLeft(service.expires_at)}d</span></div>`).join('')}</div>` : `<div class="empty">Nothing expiring in 30 days.</div>`}
       </section>
 
       <section class="admin-section">
         <div class="section-head"><h2>Recent messages</h2><button type="button" class="textlink" data-action="nav" data-view="chat">Open inbox</button></div>
-        ${recent.length ? `<div class="admin-list">${recent.map((thread) => `<button type="button" class="admin-item" data-action="open-thread" data-client="${esc(thread.client_id)}"><div class="admin-item-main"><strong>${esc(thread.business_name || thread.full_name)}</strong><small>${esc(thread.last_message || '')} · ${esc(dateTime(thread.last_at))}</small></div>${thread.unread ? `<span class="thread-unread">${thread.unread}</span>` : ''}</button>`).join('')}</div>` : `<div class="empty">No messages yet.</div>`}
+        ${recent.length ? `<div class="admin-list">${recent.map((thread) => `<button type="button" class="admin-item" data-action="open-thread" data-client="${esc(thread.client_id)}"><div class="admin-item-main"><strong>${esc(thread.business_name || thread.full_name)}</strong><small>${esc(thread.last_message || '')} Â· ${esc(dateTime(thread.last_at))}</small></div>${thread.unread ? `<span class="thread-unread">${thread.unread}</span>` : ''}</button>`).join('')}</div>` : `<div class="empty">No messages yet.</div>`}
       </section>
     </div>
   `;
@@ -492,7 +492,7 @@ function renderClients() {
         <h2>${esc(t('admin.clientList'))}</h2>
         <div class="filter-bar"><input type="search" placeholder="Search clients" value="${esc(state.filters.clients.search)}" data-admin-filter="clients.search"></div>
       </div>
-      ${clients.length ? `<div class="admin-list">${clients.map((client) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(client.business_name || client.full_name)}</strong><small>${esc(client.full_name)} · ${esc(client.email)}${client.phone ? ` · ${esc(client.phone)}` : ''}${client.city ? ` · ${esc(client.city)}` : ''}</small>${(client.services || []).length ? `<div class="tag-row">${client.services.map((service) => `<span class="tag">${esc(service)}</span>`).join('')}</div>` : ''}</div><div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-action="view-client" data-id="${esc(client.id)}">Open</button><button type="button" class="btn btn-outline btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="services">${esc(t('admin.services'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="invoices">${esc(t('admin.invoices'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="calendar">${esc(t('admin.calendar'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="edit-client" data-id="${esc(client.id)}">Edit</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noClients'))}</div>`}
+      ${clients.length ? `<div class="admin-list">${clients.map((client) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(client.business_name || client.full_name)}</strong><small>${esc(client.full_name)} Â· ${esc(client.email)}${client.phone ? ` Â· ${esc(client.phone)}` : ''}${client.city ? ` Â· ${esc(client.city)}` : ''}</small>${(client.services || []).length ? `<div class="tag-row">${client.services.map((service) => `<span class="tag">${esc(service)}</span>`).join('')}</div>` : ''}</div><div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-action="view-client" data-id="${esc(client.id)}">Open</button><button type="button" class="btn btn-outline btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="services">${esc(t('admin.services'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="invoices">${esc(t('admin.invoices'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="pick-client" data-client="${esc(client.id)}" data-view="calendar">${esc(t('admin.calendar'))}</button><button type="button" class="btn btn-ghost btn-sm" data-action="edit-client" data-id="${esc(client.id)}">Edit</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noClients'))}</div>`}
     </section>
   `;
 }
@@ -508,7 +508,7 @@ function renderClientDetail() {
   const paid = invoices.filter((invoice) => invoice.status === 'paid').reduce((sum, invoice) => sum + invoiceTotal(invoice), 0);
   return `
     <div class="section-head" style="margin-top:0">
-      <button type="button" class="textlink" data-action="nav" data-view="clients">← All clients</button>
+      <button type="button" class="textlink" data-action="nav" data-view="clients">â† All clients</button>
       <div class="admin-item-actions">
         <button type="button" class="btn btn-outline btn-sm" data-action="edit-client" data-id="${esc(client.id)}">Edit client</button>
         <button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-client" data-id="${esc(client.id)}">Delete client</button>
@@ -519,13 +519,13 @@ function renderClientDetail() {
       <div>
         <span class="kicker">Client</span>
         <h2>${esc(client.business_name || client.full_name)}</h2>
-        <p class="muted">${esc(client.full_name)} · ${esc(client.email)}</p>
+        <p class="muted">${esc(client.full_name)} Â· ${esc(client.email)}</p>
         <div class="tag-row">${(client.services || []).map((service) => `<span class="tag">${esc(service)}</span>`).join('') || '<span class="tag">No services recorded</span>'}</div>
       </div>
       <div class="detail-stats">
-        <div><span>Phone</span><strong class="detail-text">${esc(client.phone || '—')}</strong></div>
-        <div><span>City</span><strong class="detail-text">${esc([client.city, client.state].filter(Boolean).join(', ') || '—')}</strong></div>
-        <div><span>GSTIN</span><strong class="detail-text">${esc(client.gstin || '—')}</strong></div>
+        <div><span>Phone</span><strong class="detail-text">${esc(client.phone || 'â€”')}</strong></div>
+        <div><span>City</span><strong class="detail-text">${esc([client.city, client.state].filter(Boolean).join(', ') || 'â€”')}</strong></div>
+        <div><span>GSTIN</span><strong class="detail-text">${esc(client.gstin || 'â€”')}</strong></div>
         <div><span>Client since</span><strong class="detail-text">${esc(shortDate(client.created_at))}</strong></div>
       </div>
     </section>
@@ -541,7 +541,7 @@ function renderClientDetail() {
 
     <section class="admin-section">
       <div class="section-head"><h2>Projects</h2><button type="button" class="btn btn-outline btn-sm" data-action="new-project" data-client="${esc(client.id)}">Add project</button></div>
-      ${projects.length ? `<div class="admin-list">${projects.map((project) => `<button type="button" class="admin-item" data-action="edit-project" data-id="${esc(project.id)}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc((project.services || []).join(' + '))} · ${esc(label(project.status))} · due ${esc(shortDate(project.due_date))}</small></div><span class="chip">${esc(moneyValue(project.budget))}</span></button>`).join('')}</div>` : `<div class="empty">No projects yet.</div>`}
+      ${projects.length ? `<div class="admin-list">${projects.map((project) => `<button type="button" class="admin-item" data-action="edit-project" data-id="${esc(project.id)}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc((project.services || []).join(' + '))} Â· ${esc(label(project.status))} Â· due ${esc(shortDate(project.due_date))}</small></div><span class="chip">${esc(moneyValue(project.budget))}</span></button>`).join('')}</div>` : `<div class="empty">No projects yet.</div>`}
     </section>
 
     <section class="admin-section">
@@ -573,7 +573,7 @@ function renderLeads() {
         <input type="search" placeholder="Search company, contact, phone" value="${esc(state.filters.leads.search)}" data-admin-filter="leads.search">
         <select data-admin-filter="leads.status"><option value="all">All statuses</option>${options(LEAD_STATUSES, state.filters.leads.status)}</select>
       </div>
-      ${leads.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Company</th><th>Contact</th><th>Services</th><th>Quote</th><th>Status</th><th>Follow up</th><th></th></tr></thead><tbody>${leads.map((lead) => `<tr><td><strong>${esc(lead.company)}</strong><br><small>${esc(lead.source)}</small></td><td>${esc(lead.contact_name || '—')}<br><small>${esc(lead.phone || lead.email || '')}</small></td><td>${esc((lead.services || []).join(' + '))}</td><td>${esc(quoteText(lead))}</td><td><span class="chip ${lead.status === 'won' ? 'chip-green' : lead.status === 'lost' ? 'chip-red' : lead.status === 'new' ? 'chip-amber' : ''}">${esc(label(lead.status))}</span></td><td>${esc(shortDate(lead.follow_up) || '—')}</td><td><div class="admin-item-actions">${lead.phone ? `<a class="btn btn-ghost btn-sm" href="https://wa.me/${esc(String(lead.phone).replace(/\D/g, ''))}?text=${encodeURIComponent(`Hi ${lead.contact_name || lead.company}, this is ZS Tech.`)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}<button type="button" class="btn btn-outline btn-sm" data-action="edit-lead" data-id="${esc(lead.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-lead" data-id="${esc(lead.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No leads match this filter.</div>`}
+      ${leads.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Company</th><th>Contact</th><th>Services</th><th>Quote</th><th>Status</th><th>Follow up</th><th></th></tr></thead><tbody>${leads.map((lead) => `<tr><td><strong>${esc(lead.company)}</strong><br><small>${esc(lead.source)}</small></td><td>${esc(lead.contact_name || 'â€”')}<br><small>${esc(lead.phone || lead.email || '')}</small></td><td>${esc((lead.services || []).join(' + '))}</td><td>${esc(quoteText(lead))}</td><td><span class="chip ${lead.status === 'won' ? 'chip-green' : lead.status === 'lost' ? 'chip-red' : lead.status === 'new' ? 'chip-amber' : ''}">${esc(label(lead.status))}</span></td><td>${esc(shortDate(lead.follow_up) || 'â€”')}</td><td><div class="admin-item-actions">${lead.phone ? `<a class="btn btn-ghost btn-sm" href="https://wa.me/${esc(String(lead.phone).replace(/\D/g, ''))}?text=${encodeURIComponent(`Hi ${lead.contact_name || lead.company}, this is ZS Tech.`)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}<button type="button" class="btn btn-outline btn-sm" data-action="edit-lead" data-id="${esc(lead.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-lead" data-id="${esc(lead.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No leads match this filter.</div>`}
     </section>
   `;
 }
@@ -609,12 +609,12 @@ function renderProjects() {
       </div>
       ${upcoming.length ? `<div class="deadline-strip">${upcoming.map((project) => {
         const left = daysLeft(project.due_date);
-        return `<button type="button" class="deadline ${left !== null && left < 0 ? 'overdue' : ''}" data-action="edit-project" data-id="${esc(project.id)}"><strong>${esc(project.name)}</strong><small>${esc(shortDate(project.due_date))} · ${left !== null && left < 0 ? `${Math.abs(left)} days overdue` : `${left} days left`}</small></button>`;
+        return `<button type="button" class="deadline ${left !== null && left < 0 ? 'overdue' : ''}" data-action="edit-project" data-id="${esc(project.id)}"><strong>${esc(project.name)}</strong><small>${esc(shortDate(project.due_date))} Â· ${left !== null && left < 0 ? `${Math.abs(left)} days overdue` : `${left} days left`}</small></button>`;
       }).join('')}</div>` : ''}
       ${projects.length ? `<div class="admin-list" style="margin-top:14px">${projects.map((project) => {
         const client = state.clients.find((item) => item.id === project.client_id);
         const left = daysLeft(project.due_date);
-        return `<div class="admin-item ${left !== null && left < 0 && project.status !== 'live' ? 'overdue-row' : ''}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || 'No client')} · ${esc((project.services || []).join(' + '))} · ${esc(label(project.status))} · due ${esc(shortDate(project.due_date) || '—')}</small><div class="progress" style="margin-top:8px;max-width:260px"><span style="width:${Number(project.progress) || 0}%"></span></div></div><div class="admin-item-actions"><span class="chip ${left !== null && left < 0 && project.status !== 'live' ? 'chip-red' : ''}">${esc(moneyValue(project.budget))} · ${Number(project.progress) || 0}%</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-project" data-id="${esc(project.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-project" data-id="${esc(project.id)}">Delete</button></div></div>`;
+        return `<div class="admin-item ${left !== null && left < 0 && project.status !== 'live' ? 'overdue-row' : ''}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || 'No client')} Â· ${esc((project.services || []).join(' + '))} Â· ${esc(label(project.status))} Â· due ${esc(shortDate(project.due_date) || 'â€”')}</small><div class="progress" style="margin-top:8px;max-width:260px"><span style="width:${Number(project.progress) || 0}%"></span></div></div><div class="admin-item-actions"><span class="chip ${left !== null && left < 0 && project.status !== 'live' ? 'chip-red' : ''}">${esc(moneyValue(project.budget))} Â· ${Number(project.progress) || 0}%</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-project" data-id="${esc(project.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-project" data-id="${esc(project.id)}">Delete</button></div></div>`;
       }).join('')}</div>` : `<div class="empty" style="margin-top:14px">No projects match this filter.</div>`}
     </section>
   `;
@@ -643,7 +643,7 @@ function renderSocial() {
         <select data-admin-filter="social.platform"><option value="all">All platforms</option>${options(SOCIAL_PLATFORMS, platform)}</select>
         <select data-admin-filter="social.status"><option value="all">All statuses</option>${options(SOCIAL_STATUSES, status)}</select>
       </div>
-      ${posts.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Post</th><th>Platform</th><th>Date</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>${posts.map((post) => `<tr><td><strong>${esc(post.title)}</strong></td><td>${esc(post.platform)}</td><td>${esc(shortDate(post.post_date))}</td><td><span class="chip ${post.status === 'published' ? 'chip-green' : post.status === 'scheduled' ? 'chip-amber' : ''}">${esc(label(post.status))}</span></td><td>${esc(post.notes || '—')}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-social" data-id="${esc(post.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-social" data-id="${esc(post.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No posts match this filter.</div>`}
+      ${posts.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Post</th><th>Platform</th><th>Date</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>${posts.map((post) => `<tr><td><strong>${esc(post.title)}</strong></td><td>${esc(post.platform)}</td><td>${esc(shortDate(post.post_date))}</td><td><span class="chip ${post.status === 'published' ? 'chip-green' : post.status === 'scheduled' ? 'chip-amber' : ''}">${esc(label(post.status))}</span></td><td>${esc(post.notes || 'â€”')}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-social" data-id="${esc(post.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-social" data-id="${esc(post.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No posts match this filter.</div>`}
     </section>
   `;
 }
@@ -661,7 +661,7 @@ function renderContent() {
       </div>
       <p class="small muted">Edit the services, testimonials and FAQs shown on zstech.space. Export the JSON when you want to update the public site.</p>
       <div class="tabs" style="margin-top:12px">${CONTENT_KINDS.map(([kind, text]) => `<button type="button" class="${state.contentKind === kind ? 'active' : ''}" data-action="content-kind" data-kind="${kind}">${esc(text)}</button>`).join('')}</div>
-      ${items.length ? `<div class="admin-list" style="margin-top:14px">${items.map((item) => `<div class="admin-item ${item.visible ? '' : 'is-hidden'}"><div class="admin-item-main"><strong>${esc(item.title)}</strong><small>${esc(item.subtitle || '')}${item.body ? ` · ${esc(String(item.body).slice(0, 110))}` : ''}</small></div><div class="admin-item-actions"><span class="chip ${item.visible ? 'chip-green' : ''}">${item.visible ? 'Visible' : 'Hidden'}</span><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-content" data-id="${esc(item.id)}">${item.visible ? 'Hide' : 'Show'}</button><button type="button" class="btn btn-outline btn-sm" data-action="edit-content" data-id="${esc(item.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-content" data-id="${esc(item.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No items in this section.</div>`}
+      ${items.length ? `<div class="admin-list" style="margin-top:14px">${items.map((item) => `<div class="admin-item ${item.visible ? '' : 'is-hidden'}"><div class="admin-item-main"><strong>${esc(item.title)}</strong><small>${esc(item.subtitle || '')}${item.body ? ` Â· ${esc(String(item.body).slice(0, 110))}` : ''}</small></div><div class="admin-item-actions"><span class="chip ${item.visible ? 'chip-green' : ''}">${item.visible ? 'Visible' : 'Hidden'}</span><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-content" data-id="${esc(item.id)}">${item.visible ? 'Hide' : 'Show'}</button><button type="button" class="btn btn-outline btn-sm" data-action="edit-content" data-id="${esc(item.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-content" data-id="${esc(item.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No items in this section.</div>`}
     </section>
   `;
 }
@@ -717,7 +717,7 @@ function renderSecurityAdmin() {
       <div class="admin-grid" style="margin-top:14px">
         <div class="admin-stat"><span>Signed in as</span><strong class="detail-text">${esc(state.profile?.email || '')}</strong></div>
         <div class="admin-stat"><span>This device</span><strong class="detail-text">${esc(deviceName())}</strong></div>
-        <div class="admin-stat"><span>Session expires</span><strong class="detail-text">${expires ? esc(expires.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : '—'}</strong></div>
+        <div class="admin-stat"><span>Session expires</span><strong class="detail-text">${expires ? esc(expires.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : 'â€”'}</strong></div>
         <div class="admin-stat"><span>Login alerts</span><strong class="detail-text">${localStorage.getItem('zs-admin-alerts') === 'off' ? 'Off' : 'On'}</strong></div>
       </div>
     </section>
@@ -738,16 +738,16 @@ function renderSecurityAdmin() {
 
       <section class="admin-section">
         <h2>Two-factor authentication</h2>
-        <div class="admin-item"><div class="admin-item-main"><strong>Turn on 2FA in Supabase</strong><small>Supabase Dashboard → Authentication → Providers → Email → enable MFA (TOTP), then ask each admin to enrol an authenticator app. Keep recovery codes offline.</small></div></div>
+        <div class="admin-item"><div class="admin-item-main"><strong>Turn on 2FA in Supabase</strong><small>Supabase Dashboard â†’ Authentication â†’ Providers â†’ Email â†’ enable MFA (TOTP), then ask each admin to enrol an authenticator app. Keep recovery codes offline.</small></div></div>
         <p class="small muted" style="margin-top:10px">Use a unique password, keep the owner email secure, and sign out other devices if you see a login you do not recognise.</p>
       </section>
     </div>
 
     <section class="admin-section">
       <h2>Recent logins</h2>
-      ${state.loginEvents.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>When</th><th>Event</th><th>Device</th><th>Detail</th></tr></thead><tbody>${state.loginEvents.map((event) => `<tr><td>${esc(dateTime(event.created_at))}</td><td>${esc(label(event.event))}</td><td>${esc(event.device || '—')}</td><td>${esc(event.detail || '—')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">No login events recorded yet.</div>`}
+      ${state.loginEvents.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>When</th><th>Event</th><th>Device</th><th>Detail</th></tr></thead><tbody>${state.loginEvents.map((event) => `<tr><td>${esc(dateTime(event.created_at))}</td><td>${esc(label(event.event))}</td><td>${esc(event.device || 'â€”')}</td><td>${esc(event.detail || 'â€”')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">No login events recorded yet.</div>`}
       <h3 style="margin-top:18px;font-size:15px">Failed attempts on this device</h3>
-      ${attempts.length ? `<div class="admin-list" style="margin-top:8px">${attempts.map((attempt) => `<div class="admin-item"><div class="admin-item-main"><small>${esc(dateTime(attempt))} · wrong email or password</small></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:8px">No failed attempts recorded on this device.</div>`}
+      ${attempts.length ? `<div class="admin-list" style="margin-top:8px">${attempts.map((attempt) => `<div class="admin-item"><div class="admin-item-main"><small>${esc(dateTime(attempt))} Â· wrong email or password</small></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:8px">No failed attempts recorded on this device.</div>`}
     </section>
   `;
 }
@@ -827,7 +827,7 @@ function renderCalendarAdmin() {
           <h2 style="margin:0">${esc(MONTHS[month - 1])} ${year}</h2>
           <div style="display:flex;gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="publish-month">${esc(t('admin.publish'))}</button><button type="button" class="btn btn-primary btn-sm" data-action="add-post">${icon('plus')} ${esc(t('admin.addCalendar'))}</button></div>
         </div>
-        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${esc(post.status)}${post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
+        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} Â· ${esc(post.title)}</strong><small>${esc(post.status)}${post.client_comment ? ` Â· ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
       </section>
       <section class="admin-section">
         <h2>${esc(t('admin.addReport'))}</h2>
@@ -887,13 +887,13 @@ function renderInvoicesAdmin() {
       ${invoices.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Invoice</th><th>Client</th><th>Issued</th><th>Due</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${invoices.map((invoice) => {
         const client = state.clients.find((item) => item.id === invoice.client_id);
         const overdue = invoice.status !== 'paid' && invoice.due_date && invoice.due_date < new Date().toISOString().slice(0, 10);
-        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || '—')}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || '—')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">PDF</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
+        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || 'â€”')}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || 'â€”')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">PDF</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
       }).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No invoices match this filter.</div>`}
     </section>
 
     <section class="admin-section">
       <h2>Business details on invoices</h2>
-      <div class="admin-item"><div class="admin-item-main"><strong>${esc(state.settings.business_name || 'ZS Tech')}${state.settings.gstin ? ` · GSTIN ${esc(state.settings.gstin)}` : ''}</strong><small>${esc([state.settings.bank_name, state.settings.account_number, state.settings.ifsc].filter(Boolean).join(' · ') || 'Add bank details in Settings so they appear on every invoice.')}</small></div><button type="button" class="btn btn-outline btn-sm" data-action="nav" data-view="settings">Edit in Settings</button></div>
+      <div class="admin-item"><div class="admin-item-main"><strong>${esc(state.settings.business_name || 'ZS Tech')}${state.settings.gstin ? ` Â· GSTIN ${esc(state.settings.gstin)}` : ''}</strong><small>${esc([state.settings.bank_name, state.settings.account_number, state.settings.ifsc].filter(Boolean).join(' Â· ') || 'Add bank details in Settings so they appear on every invoice.')}</small></div><button type="button" class="btn btn-outline btn-sm" data-action="nav" data-view="settings">Edit in Settings</button></div>
     </section>
   `;
 }
@@ -909,7 +909,7 @@ function renderChatAdmin() {
         ${selected ? `
           <div class="chat-head" style="padding:14px 16px"><h2>${esc(selected.business_name || selected.full_name)}</h2><p>${esc(selected.email || '')}</p></div>
           <div class="chat-messages" id="admin-chat-messages" style="max-height:460px">
-            ${state.chatMessages.length ? state.chatMessages.map((message) => `<div class="msg ${message.sender_role === 'admin' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'admin' ? t('chat.you') : (selected.business_name || selected.full_name))} · ${esc(dateTime(message.created_at))}</small></div>`).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
+            ${state.chatMessages.length ? state.chatMessages.map((message) => `<div class="msg ${message.sender_role === 'admin' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'admin' ? t('chat.you') : (selected.business_name || selected.full_name))} Â· ${esc(dateTime(message.created_at))}</small></div>`).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
           </div>
           <form class="chat-form" data-admin-form="send-chat">
             <input name="body" type="text" placeholder="${esc(t('chat.placeholder'))}" required maxlength="4000">
@@ -925,7 +925,7 @@ function renderQueriesAdmin() {
   return `
     <section class="admin-section" style="margin-top:0">
       <h2>${esc(t('admin.queries'))}</h2>
-      ${state.queries.length ? `<div class="admin-list">${state.queries.map((query) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(query.subject)}</strong><small>${esc(query.business_name || query.full_name)} · ${esc(query.body)} · ${esc(query.status)}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="open-thread" data-client="${esc(query.client_id)}">${esc(t('admin.reply'))}</button>${query.status !== 'replied' ? `<button type="button" class="btn btn-ghost btn-sm" data-action="close-query" data-id="${esc(query.id)}">${esc(t('admin.closeQuery'))}</button>` : ''}</div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noQueries'))}</div>`}
+      ${state.queries.length ? `<div class="admin-list">${state.queries.map((query) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(query.subject)}</strong><small>${esc(query.business_name || query.full_name)} Â· ${esc(query.body)} Â· ${esc(query.status)}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="open-thread" data-client="${esc(query.client_id)}">${esc(t('admin.reply'))}</button>${query.status !== 'replied' ? `<button type="button" class="btn btn-ghost btn-sm" data-action="close-query" data-id="${esc(query.id)}">${esc(t('admin.closeQuery'))}</button>` : ''}</div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noQueries'))}</div>`}
     </section>
   `;
 }
@@ -934,7 +934,7 @@ function renderFeedbackAdmin() {
   return `
     <section class="admin-section" style="margin-top:0">
       <h2>${esc(t('admin.feedback'))}</h2>
-      ${state.feedback.length ? `<div class="admin-list">${state.feedback.map((item) => `<div class="admin-item"><div class="admin-item-main"><strong>${'★'.repeat(item.rating)}${'☆'.repeat(5 - item.rating)} · ${esc(item.business_name || item.full_name)}</strong><small>${esc(item.service_name || '')} · ${esc(item.liked || '')} ${item.improve ? `· ${esc(item.improve)}` : ''}</small></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noFeedback'))}</div>`}
+      ${state.feedback.length ? `<div class="admin-list">${state.feedback.map((item) => `<div class="admin-item"><div class="admin-item-main"><strong>${'â˜…'.repeat(item.rating)}${'â˜†'.repeat(5 - item.rating)} Â· ${esc(item.business_name || item.full_name)}</strong><small>${esc(item.service_name || '')} Â· ${esc(item.liked || '')} ${item.improve ? `Â· ${esc(item.improve)}` : ''}</small></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('admin.noFeedback'))}</div>`}
     </section>
   `;
 }
@@ -977,7 +977,7 @@ function renderFilesAdmin() {
           <div class="field"><label>${esc(t('common.upload'))}</label><input name="file" type="file" required></div>
           <button type="submit" class="btn btn-primary">${icon('plus')} ${esc(t('common.upload'))}</button>
         </form>
-        ${state.files.length ? `<div class="admin-list" style="margin-top:14px">${state.files.map((file) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(file.name)}</strong><small>${file.size_bytes ? (file.size_bytes < 1024 ? `${file.size_bytes} B` : `${Math.round(file.size_bytes / 1024)} KB`) : ''} · ${esc(dateTime(file.created_at))}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-ghost btn-sm" data-action="delete-file" data-id="${esc(file.id)}">${esc(t('common.delete'))}</button></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">${esc(t('files.noFiles'))}</div>`}
+        ${state.files.length ? `<div class="admin-list" style="margin-top:14px">${state.files.map((file) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(file.name)}</strong><small>${file.size_bytes ? (file.size_bytes < 1024 ? `${file.size_bytes} B` : `${Math.round(file.size_bytes / 1024)} KB`) : ''} Â· ${esc(dateTime(file.created_at))}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-ghost btn-sm" data-action="delete-file" data-id="${esc(file.id)}">${esc(t('common.delete'))}</button></div></div>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">${esc(t('files.noFiles'))}</div>`}
       </section>
     `}
   `;
@@ -1418,7 +1418,7 @@ function subscribeAdminChat() {
         state.chatMessages.push(payload.new);
         const container = document.getElementById('admin-chat-messages');
         if (container) {
-          container.insertAdjacentHTML('beforeend', `<div class="msg admin">${esc(payload.new.body)}<small>Client · ${esc(dateTime(payload.new.created_at))}</small></div>`);
+          container.insertAdjacentHTML('beforeend', `<div class="msg admin">${esc(payload.new.body)}<small>Client Â· ${esc(dateTime(payload.new.created_at))}</small></div>`);
           container.scrollTop = container.scrollHeight;
         }
         loadChatThreads().then(() => {
@@ -2028,7 +2028,7 @@ function updateInvoicePreview(form) {
   });
   const target = form.querySelector('[data-invoice-total]');
   if (target) {
-    target.innerHTML = `Subtotal ${esc(moneyValue(totals.subtotal))} · Discount ${esc(moneyValue(totals.discountAmount))} · GST ${esc(moneyValue(totals.taxAmount))} · <strong>Total ${esc(moneyValue(totals.total))}</strong>`;
+    target.innerHTML = `Subtotal ${esc(moneyValue(totals.subtotal))} Â· Discount ${esc(moneyValue(totals.discountAmount))} Â· GST ${esc(moneyValue(totals.taxAmount))} Â· <strong>Total ${esc(moneyValue(totals.total))}</strong>`;
   }
 }
 
@@ -2192,7 +2192,7 @@ async function resetDemoData() {
   const client = state.clients[0];
   const leads = [
     { company: 'Mariyam Beauty', contact_name: 'Amrin', phone: '9000000010', email: 'amrin@mariyam.in', services: ['Custom Websites', 'Social Media'], source: 'Instagram', status: 'new', follow_up: date(3), quote_tier: 'standard', budget: 28000, notes: 'Wants a new site and reels.' },
-    { company: 'Black Swan Studio', contact_name: 'Rhea', phone: '9000000011', email: 'rhea@blackswan.in', services: ['Social Media', 'SEO & Growth'], source: 'Referral', status: 'contacted', follow_up: date(7), quote_tier: 'minimum', budget: 14000, notes: 'Referred by Blue Mirror.' },
+    { company: 'Black Swan Studio', contact_name: 'Rhea', phone: '9000000011', email: 'rhea@blackswan.in', services: ['Social Media', 'SEO & Growth'], source: 'Referral', status: 'contacted', follow_up: date(7), quote_tier: 'minimum', budget: 14000, notes: 'Referred by Blue Miror.' },
     { company: 'UV Interiors', contact_name: 'Karan', phone: '9000000012', email: 'karan@uv.in', services: ['Business Apps', 'Custom Systems'], source: 'Website', status: 'proposal', follow_up: date(10), quote_tier: 'standard', budget: 0, notes: 'Needs a quotation app.' },
   ];
   const projects = client ? [
@@ -2693,3 +2693,4 @@ document.addEventListener('keydown', (event) => {
 });
 
 boot();
+
