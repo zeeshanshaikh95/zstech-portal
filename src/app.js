@@ -1597,7 +1597,7 @@ function openPostModal(postId) {
       <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
     </div>
     <div class="post-detail">
-      ${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}" loading="lazy">` : ''}
+      ${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}">` : ''}
       <div style="display:flex;align-items:center;gap:8px">${status}</div>
       ${post.caption ? `<p class="small muted">${esc(post.caption)}</p>` : ''}
       ${actions}
