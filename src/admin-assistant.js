@@ -209,6 +209,8 @@ export const HELP_TEXT = `I can run the admin for you. Try:
 • create project Auralis storefront for Auralis, services website and social media, due 2026-12-20
 • add "minimum" to a command to use the lower quote
 • create invoice for Glow by Parveen: website design 45000, photography 6000
+• create invoice for project Blue Miror, 50% paid
+• create invoice for project Blue Miror, 100% paid, amount 40000
 • mark ZS/2026-27/0003 as paid
 • move Mariyam Beauty to contacted
 • schedule Instagram post for 2026-12-05 about Auralis launch
@@ -359,18 +361,59 @@ const percentFrom = (text, label) => {
   return match ? Number(match[1]) : 0;
 };
 
+const amountFrom = (text) => {
+  const match = text.match(/(?:amount|total)\s*[:\-]?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)/i);
+  return match ? Math.round(Number(match[1].replace(/,/g, ''))) : 0;
+};
+
 function invoiceCommand(text, db) {
+  const projectHintRaw =
+    text.match(/(?:invoice|bill)\s+(?:for|to)\s+project\s+([^:,\n]+)/i)?.[1] ||
+    text.match(/project\s*[:\-]\s*([^,\n]+)/i)?.[1] ||
+    '';
+  const projectHint = projectHintRaw
+    .replace(/\s+(?:50|100)\s*%.*$/i, '')
+    .replace(/\s+(?:paid|amount|and|project is|do|please)\b.*$/i, '')
+    .trim();
+  const project = projectHint ? findProject(db, projectHint.replace(/^project\s+/i, '')) : null;
+
   const explicit =
-    text.match(/invoice\s+(?:for|to)\s+([^:,\n]+)/i)?.[1] ||
+    text.match(/invoice\s+(?:for|to)\s+(?!project\b)([^:,\n]+)/i)?.[1] ||
     text.match(/(?:bill to|client)\s*[:\-]?\s*([^:,\n]+)/i)?.[1] ||
     '';
   const clientHint = explicit.replace(/^client\s+/i, '').trim();
-  if (!clientHint) return reply('Which client is the invoice for? Example: create invoice for Glow by Parveen: website design 45000');
-  const client = findClient(db, clientHint);
-  if (!client) return reply(`I could not find a client called **${clientHint}**. Add the client first, then try again.`);
+  const client = project
+    ? (db.clients || []).find((item) => item.id === project.client_id)
+    : findClient(db, clientHint);
+
+  if (!client) {
+    return reply(projectHint
+      ? `I could not find a project called **${projectHint}**. Check the project name and try again.`
+      : 'Which client or project is the invoice for? Example: create invoice for project Blue Miror, 50% paid');
+  }
 
   const items = parseItems(text);
-  if (!items.length) return reply('Add the line items with amounts. Example: website design 45000, photography 6000');
+  const percentMatch = text.match(/\b(\d{1,3})\s*%/);
+  const percent = percentMatch ? Number(percentMatch[1]) : 0;
+  const half = /50\s*%|\bhalf\b|\badvance\b|\bfirst payment\b/i.test(text);
+  const full = /100\s*%|\bfull payment\b|\bfully paid\b|\bpaid in full\b/i.test(text);
+  const completed = /\b(project is completed|project completed|after completion|final payment|second payment)\b/i.test(text);
+  const explicitAmount = amountFrom(text);
+  const baseAmount = Number(project?.budget) || 0;
+
+  let amount = explicitAmount;
+  if (!amount && baseAmount && percent) amount = Math.round((baseAmount * percent) / 100);
+  if (!amount && baseAmount && half) amount = Math.round(baseAmount / 2);
+  if (!amount && baseAmount && full) amount = baseAmount;
+
+  if (!items.length && !amount) {
+    return reply('Tell me the amount or attach a file after creating it. Example: create invoice for project Blue Miror, 50% paid');
+  }
+
+  let paymentStage = 'unpaid';
+  if (full) paymentStage = 'full';
+  else if (half) paymentStage = completed ? 'half_final' : 'half_advance';
+  else if (explicitAmount && baseAmount && explicitAmount >= baseAmount) paymentStage = 'full';
 
   const due = parseDate(fieldAfter(text, ['due', 'due date']) || '') || (() => {
     const date = new Date();
@@ -380,21 +423,31 @@ function invoiceCommand(text, db) {
 
   const data = {
     client_id: client.id,
+    project_id: project?.id || null,
     invoice_date: parseDate(fieldAfter(text, ['issue', 'issue date']) || '') || todayISO(),
     due_date: due,
-    status: 'draft',
-    payment_stage: 'unpaid',
+    status: paymentStage === 'draft' ? 'draft' : paymentStage === 'full' ? 'paid' : 'sent',
+    payment_stage: paymentStage,
     items,
+    amount,
     discount: 0,
     tax_rate: 0,
     notes: fieldAfter(text, ['notes', 'note']) || '',
+    project_complete: Boolean(project && completed),
   };
 
-  const totals = invoiceTotals(data);
+  const stageText = paymentStage === 'full'
+    ? '100% paid'
+    : paymentStage === 'half_final'
+      ? '50% paid - final'
+      : paymentStage === 'half_advance'
+        ? '50% paid - advance'
+        : 'not paid';
+
   return makeAction(
     'invoice.create',
     data,
-    `Create invoice for **${client.business_name || client.full_name}**\n${items.map((item) => `• ${item.description} — Rs. ${inrValue(item.rate)}`).join('\n')}\nTotal: **Rs. ${inrValue(totals.total)}**`,
+    `Create invoice for **${client.business_name || client.full_name}**${project ? `\nProject: ${project.name}` : ''}\nAmount: **Rs. ${inrValue(amount)}** · Payment: ${stageText}${completed && project ? '\nProject will be marked Live and 100% complete.' : ''}\nNo line items. After creating it, use the upload icon on the invoice row to attach the image.`,
   );
 }
 

@@ -22,7 +22,7 @@ const SUGGESTIONS = [
   'help',
   'show outstanding invoices',
   'add lead Mariyam Beauty, contact Amrin, phone 9000000010, services website and social media, minimum, source Instagram',
-  'create invoice for Glow by Parveen: website design 45000, photography 6000, tax 18',
+  'create invoice for project Blue Miror, 50% paid',
   'export clients and invoices',
 ];
 
@@ -99,7 +99,7 @@ export function initChatbot(ctx) {
           <div class="chat-action">
             <span class="chat-action-label">Confirm action</span>
             <p>${rich(pending.summary)}</p>
-            ${pending.action.type === 'invoice.create' ? '<small>This creates a draft invoice. You can edit it before sending.</small>' : ''}
+            ${pending.action.type === 'invoice.create' ? '<small>This creates the invoice. Attach the file from the invoice row afterwards.</small>' : ''}
             <div class="chat-action-buttons">
               <button type="button" class="btn btn-ghost btn-sm" data-chat-action="cancel" ${busy ? 'disabled' : ''}>Cancel</button>
               <button type="button" class="btn btn-primary btn-sm" data-chat-action="confirm" ${busy ? 'disabled' : ''}>${busy ? 'Saving...' : 'Confirm'}</button>
@@ -197,9 +197,22 @@ export function initChatbot(ctx) {
         push('assistant', `Project **${record.name}** created.`, { view: 'projects' });
         ctx.toast('Project created');
       } else if (action.type === 'invoice.create') {
-        const record = await ctx.api.createInvoice(action.data);
-        undoStack.push({ label: `invoice ${record.invoice_number}`, undo: () => ctx.api.deleteInvoice(record.id) });
-        push('assistant', `Draft invoice **${record.invoice_number}** created for ${record.client_name || 'the client'}.`, { view: 'invoices' });
+        const { project_complete: projectComplete, ...invoicePayload } = action.data;
+        const beforeProject = projectComplete && invoicePayload.project_id
+          ? ctx.getData().projects.find((project) => project.id === invoicePayload.project_id)
+          : null;
+        const record = await ctx.api.createInvoice(invoicePayload);
+        if (projectComplete && invoicePayload.project_id) {
+          await ctx.api.updateProject(invoicePayload.project_id, { status: 'live', progress: 100 });
+        }
+        undoStack.push({
+          label: `invoice ${record.invoice_number}`,
+          undo: async () => {
+            await ctx.api.deleteInvoice(record.id);
+            if (beforeProject) await ctx.api.updateProject(beforeProject.id, { status: beforeProject.status, progress: beforeProject.progress });
+          },
+        });
+        push('assistant', `Invoice **${record.invoice_number}** created for ${record.client_name || 'the client'}.${projectComplete ? '\nProject marked Live and 100% complete.' : ''}\nUse the upload icon on the invoice row to attach the image.`, { view: 'invoices' });
         ctx.toast('Invoice created');
       } else if (action.type === 'post.create') {
         const record = await ctx.api.createPost(action.data);

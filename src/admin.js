@@ -1638,7 +1638,8 @@ async function createInvoice(payload) {
   await db.from('admin_settings').update({ next_invoice_number: nextNumber }).eq('id', 1);
   state.settings.next_invoice_number = nextNumber;
   await loadInvoices('');
-  return data;
+  const client = state.clients.find((item) => item.id === data.client_id);
+  return { ...data, client_name: client?.business_name || client?.full_name || '' };
 }
 
 async function updateInvoice(id, payload) {
