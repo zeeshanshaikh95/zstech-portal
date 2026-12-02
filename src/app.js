@@ -1,6 +1,6 @@
 import { t, setLanguage, getLanguage, list } from './i18n.js';
 import { initHelpBot, refreshHelpLanguage } from './help-bot.js';
-import { TUTORIAL_VIDEOS } from './tutorial-videos.js';
+import { TUTORIAL_VIDEOS } from './tutorial-videos.js?v=20261202h';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
