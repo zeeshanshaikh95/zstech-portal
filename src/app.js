@@ -1,5 +1,6 @@
 import { t, setLanguage, getLanguage, list } from './i18n.js';
 import { initHelpBot, refreshHelpLanguage } from './help-bot.js';
+import { TUTORIAL_VIDEOS } from './tutorial-videos.js';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
@@ -437,6 +438,7 @@ function renderShell() {
       ${floatingActions()}
     </div>
   `;
+  setupTutorialVideos();
 }
 
 function renderView() {
@@ -478,6 +480,261 @@ function pageHead(title, lead, actions = '') {
   `;
 }
 
+function renderTutorial() {
+  return `
+    <section class="tutorial-section" aria-labelledby="tutorial-title">
+      <div class="tutorial-head">
+        <div>
+          <h2 id="tutorial-title">How to Use ZS Tech Portal</h2>
+          <p>Watch these short videos to learn your portal in 2 minutes.</p>
+        </div>
+        <div class="tutorial-arrows" aria-hidden="false">
+          <button type="button" class="icon-btn" data-tutorial-prev aria-label="Previous tutorial">${icon('chevron-left')}</button>
+          <button type="button" class="icon-btn" data-tutorial-next aria-label="Next tutorial">${icon('chevron-right')}</button>
+        </div>
+      </div>
+      <div class="tutorial-carousel" data-tutorial-carousel>
+        ${TUTORIAL_VIDEOS.map((video, index) => {
+          const hasRealVideo = !video.url.includes('YOUR_CLOUD_NAME');
+          return `
+          <article class="tutorial-card is-paused" data-tutorial-index="${index}">
+            <div class="tutorial-media">
+              <video ${hasRealVideo ? `src="${esc(video.url)}"` : ''} preload="metadata" muted playsinline data-tutorial-video aria-label="${esc(video.title)}"></video>
+              <span class="tutorial-number">${index + 1}</span>
+              <span class="tutorial-duration">${esc(video.duration)}</span>
+              <button type="button" class="tutorial-mute is-muted" data-tutorial-mute aria-label="Unmute video" title="Unmute">${icon('volume-off')}</button>
+              <button type="button" class="tutorial-play" data-tutorial-play aria-label="Play video" title="Play">${icon('play')}</button>
+              <div class="tutorial-next-popup" data-tutorial-popup hidden>
+                ${index < TUTORIAL_VIDEOS.length - 1
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-tutorial-next-video>Next Video →</button>`
+                  : `<strong>Tutorial complete</strong><div class="tutorial-popup-actions"><button type="button" class="btn btn-primary btn-sm" data-tutorial-replay>${icon('refresh')} Replay</button><button type="button" class="btn btn-ghost btn-sm" data-tutorial-close>Close</button></div>`}
+              </div>
+              <div class="tutorial-controls">
+                <button type="button" class="tutorial-small-play" data-tutorial-small-play aria-label="Play video">${icon('play')}</button>
+                <span class="tutorial-time" data-tutorial-time>0:00 / ${esc(video.duration)}</span>
+                <div class="tutorial-progress" aria-hidden="true"><span data-tutorial-progress></span></div>
+              </div>
+            </div>
+            <div class="tutorial-copy">
+              <h3>${esc(video.title)}</h3>
+              <p>${esc(video.description)}</p>
+            </div>
+          </article>
+        `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function setupTutorialVideos() {
+  const carousel = document.querySelector('[data-tutorial-carousel]');
+  if (!carousel) return;
+  const cards = [...carousel.querySelectorAll('[data-tutorial-index]')];
+  const videos = cards.map((card) => card.querySelector('[data-tutorial-video]'));
+  let ignoreScrollPauseUntil = 0;
+  let suppressClickUntil = 0;
+  let dragState = null;
+
+  const formatTime = (seconds) => {
+    const safe = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+  };
+
+  const pauseOthers = (activeVideo) => {
+    videos.forEach((video) => {
+      if (video !== activeVideo && !video.paused) video.pause();
+    });
+  };
+
+  const updateCardState = (index) => {
+    const card = cards[index];
+    const video = videos[index];
+    if (!card || !video) return;
+    const playing = !video.paused && !video.ended;
+    card.classList.toggle('is-playing', playing);
+    card.classList.toggle('is-paused', !playing);
+    const playButton = card.querySelector('[data-tutorial-play]');
+    const smallPlay = card.querySelector('[data-tutorial-small-play]');
+    const playIcon = `<svg class="icon" aria-hidden="true"><use href="#i-${playing ? 'pause' : 'play'}"/></svg>`;
+    if (playButton) {
+      playButton.innerHTML = playIcon;
+      playButton.setAttribute('aria-label', playing ? 'Pause video' : 'Play video');
+    }
+    if (smallPlay) {
+      smallPlay.innerHTML = playIcon;
+      smallPlay.setAttribute('aria-label', playing ? 'Pause video' : 'Play video');
+    }
+    const muteButton = card.querySelector('[data-tutorial-mute]');
+    if (muteButton) {
+      muteButton.classList.toggle('is-muted', video.muted);
+      muteButton.classList.toggle('is-unmuted', !video.muted);
+      muteButton.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${video.muted ? 'volume-off' : 'volume'}"/></svg>`;
+      muteButton.setAttribute('aria-label', video.muted ? 'Unmute video' : 'Mute video');
+      muteButton.setAttribute('title', video.muted ? 'Unmute' : 'Mute');
+    }
+  };
+
+  const showPopup = (index) => {
+    const card = cards[index];
+    if (!card) return;
+    const popup = card.querySelector('[data-tutorial-popup]');
+    if (!popup || !popup.hidden) return;
+    popup.hidden = false;
+    card.classList.add('popup-open');
+  };
+
+  const hidePopup = (index) => {
+    const card = cards[index];
+    if (!card) return;
+    const popup = card.querySelector('[data-tutorial-popup]');
+    if (popup) popup.hidden = true;
+    card.classList.remove('popup-open');
+  };
+
+  const playVideo = (index) => {
+    const video = videos[index];
+    const card = cards[index];
+    if (!video || !card) return;
+    hidePopup(index);
+    pauseOthers(video);
+    video.muted = true;
+    updateCardState(index);
+    ignoreScrollPauseUntil = Date.now() + 900;
+    card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const started = video.play();
+    if (started?.catch) started.catch(() => updateCardState(index));
+  };
+
+  const togglePlay = (index) => {
+    const video = videos[index];
+    if (!video) return;
+    if (video.paused || video.ended) {
+      if (video.ended) video.currentTime = 0;
+      hidePopup(index);
+      pauseOthers(video);
+      const started = video.play();
+      if (started?.catch) started.catch(() => updateCardState(index));
+    } else {
+      video.pause();
+    }
+    updateCardState(index);
+  };
+
+  cards.forEach((card, index) => {
+    const video = videos[index];
+    if (!video) return;
+    const muteButton = card.querySelector('[data-tutorial-mute]');
+    const playButton = card.querySelector('[data-tutorial-play]');
+    const smallPlay = card.querySelector('[data-tutorial-small-play]');
+    const nextButton = card.querySelector('[data-tutorial-next-video]');
+    const replayButton = card.querySelector('[data-tutorial-replay]');
+    const closeButton = card.querySelector('[data-tutorial-close]');
+    let popupShown = false;
+
+    video.muted = true;
+    updateCardState(index);
+
+    muteButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      video.muted = !video.muted;
+      updateCardState(index);
+    });
+    playButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      togglePlay(index);
+    });
+    smallPlay?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      togglePlay(index);
+    });
+    video.addEventListener('click', () => {
+      if (Date.now() < suppressClickUntil) return;
+      togglePlay(index);
+    });
+    video.addEventListener('play', () => {
+      pauseOthers(video);
+      updateCardState(index);
+    });
+    video.addEventListener('pause', () => updateCardState(index));
+    video.addEventListener('timeupdate', () => {
+      const total = Number.isFinite(video.duration) ? video.duration : 30;
+      const percent = total ? Math.min(100, (video.currentTime / total) * 100) : 0;
+      const progress = card.querySelector('[data-tutorial-progress]');
+      const time = card.querySelector('[data-tutorial-time]');
+      if (progress) progress.style.width = `${percent}%`;
+      if (time) time.textContent = `${formatTime(video.currentTime)} / ${formatTime(total)}`;
+      if (!popupShown && total && video.currentTime >= Math.max(0, total - 3)) {
+        popupShown = true;
+        showPopup(index);
+      }
+    });
+    video.addEventListener('ended', () => {
+      popupShown = true;
+      showPopup(index);
+      updateCardState(index);
+    });
+    nextButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      hidePopup(index);
+      playVideo(index + 1);
+    });
+    replayButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      hidePopup(index);
+      video.currentTime = 0;
+      popupShown = false;
+      video.play().catch(() => {});
+      updateCardState(index);
+    });
+    closeButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      hidePopup(index);
+    });
+  });
+
+  carousel.addEventListener('scroll', () => {
+    if (Date.now() < ignoreScrollPauseUntil) return;
+    videos.forEach((video) => {
+      if (!video.paused) video.pause();
+    });
+  }, { passive: true });
+
+  carousel.addEventListener('wheel', (event) => {
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.preventDefault();
+    carousel.scrollLeft += event.deltaY;
+  }, { passive: false });
+
+  carousel.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragState = { x: event.clientX, left: carousel.scrollLeft };
+    carousel.classList.add('is-dragging');
+  });
+  carousel.addEventListener('pointermove', (event) => {
+    if (!dragState) return;
+    const delta = event.clientX - dragState.x;
+    if (Math.abs(delta) > 4) suppressClickUntil = Date.now() + 250;
+    carousel.scrollLeft = dragState.left - delta;
+  });
+  const endDrag = () => {
+    dragState = null;
+    carousel.classList.remove('is-dragging');
+  };
+  carousel.addEventListener('pointerup', endDrag);
+  carousel.addEventListener('pointercancel', endDrag);
+  carousel.addEventListener('pointerleave', endDrag);
+
+  const scrollByCard = (direction) => {
+    const card = carousel.querySelector('[data-tutorial-index]');
+    const width = card ? card.getBoundingClientRect().width + 16 : 340;
+    carousel.scrollBy({ left: direction * width, behavior: 'smooth' });
+  };
+
+  document.querySelector('[data-tutorial-prev]')?.addEventListener('click', () => scrollByCard(-1));
+  document.querySelector('[data-tutorial-next]')?.addEventListener('click', () => scrollByCard(1));
+}
+
 function renderDashboard() {
   const services = state.services;
   const warnings = services
@@ -496,6 +753,7 @@ function renderDashboard() {
       `<a class="btn btn-outline btn-sm" href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} ${esc(t('common.whatsapp'))}</a>`
     )}
     ${warnings ? `<div class="expiry-stack">${warnings}</div>` : ''}
+    ${renderTutorial()}
     <div class="grid-2" style="margin-bottom:18px">
       <div class="manager-card">
         <span class="manager-avatar">${icon('user')}</span>

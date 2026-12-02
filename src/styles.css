@@ -2699,3 +2699,248 @@ html[data-theme="light"] .btn-outline {
 .due-card span { color: var(--dim); font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
 .due-card strong { font-size: 24px; letter-spacing: -.04em; color: var(--text); }
 .due-card .btn { width: 100%; }
+
+/* ---------- client tutorial carousel ---------- */
+
+.tutorial-section {
+  margin-bottom: 18px;
+}
+
+.tutorial-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tutorial-head h2 {
+  font-size: clamp(21px, 2.6vw, 26px);
+  letter-spacing: -0.035em;
+}
+
+.tutorial-head p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tutorial-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.tutorial-carousel {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
+.tutorial-carousel::-webkit-scrollbar { height: 5px; }
+.tutorial-carousel::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; }
+
+.tutorial-card {
+  flex: 0 0 clamp(280px, 34vw, 370px);
+  scroll-snap-align: start;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.tutorial-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #02040a;
+  overflow: hidden;
+}
+
+.tutorial-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #02040a;
+  cursor: pointer;
+}
+
+.tutorial-number,
+.tutorial-duration {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(4, 10, 24, 0.72);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(8px);
+}
+
+.tutorial-number { left: 10px; font-weight: 700; }
+.tutorial-duration { right: 10px; }
+
+.tutorial-mute,
+.tutorial-play {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(3, 8, 20, 0.68);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  transition: transform 160ms ease, opacity 160ms ease, width 160ms ease, height 160ms ease;
+}
+
+.tutorial-mute {
+  top: 50%;
+  left: calc(50% - 39px);
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+}
+
+.tutorial-play {
+  top: 50%;
+  left: calc(50% + 39px);
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+}
+
+.tutorial-mute .icon,
+.tutorial-play .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.tutorial-play { background: rgba(10, 116, 216, 0.9); border-color: rgba(111, 230, 255, 0.5); }
+.tutorial-mute:hover,
+.tutorial-play:hover { transform: translate(-50%, -50%) scale(1.06); }
+
+.tutorial-card.is-playing .tutorial-play {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tutorial-mute.is-unmuted {
+  top: 10px;
+  left: auto;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  transform: none;
+  opacity: 0.78;
+}
+.tutorial-mute.is-unmuted .icon { width: 15px; height: 15px; }
+.tutorial-mute.is-unmuted:hover { transform: scale(1.06); opacity: 1; }
+
+.tutorial-controls {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px 10px;
+  background: linear-gradient(180deg, transparent, rgba(2, 4, 10, 0.82));
+}
+
+.tutorial-small-play {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.tutorial-small-play .icon { width: 12px; height: 12px; }
+
+.tutorial-time {
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.tutorial-progress {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.tutorial-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-2);
+  transition: width 120ms linear;
+}
+
+.tutorial-next-popup {
+  position: absolute;
+  z-index: 6;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 10px;
+  place-items: center;
+  padding: 16px;
+  border: 1px solid rgba(111, 230, 255, 0.35);
+  border-radius: 14px;
+  background: rgba(4, 10, 24, 0.9);
+  color: #f8fafc;
+  text-align: center;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.tutorial-next-popup[hidden] { display: none; }
+.tutorial-next-popup strong { font-size: 14px; letter-spacing: -0.02em; }
+.tutorial-popup-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+.tutorial-copy { padding: 12px 14px 14px; }
+.tutorial-copy h3 { font-size: 14px; letter-spacing: -0.02em; line-height: 1.35; }
+.tutorial-copy p { margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+
+@media (max-width: 760px) {
+  .tutorial-arrows { display: none; }
+  .tutorial-card { flex-basis: 84vw; }
+  .tutorial-section { margin-bottom: 14px; }
+  .tutorial-mute { left: calc(50% - 34px); width: 48px; height: 48px; }
+  .tutorial-play { left: calc(50% + 34px); width: 48px; height: 48px; }
+  .tutorial-mute .icon,
+  .tutorial-play .icon { width: 20px; height: 20px; }
+}
+
+@media (max-width: 520px) {
+  .tutorial-card { flex-basis: 88vw; }
+  .tutorial-copy h3 { font-size: 13px; }
+}
+
+.tutorial-carousel { cursor: grab; }
+.tutorial-carousel.is-dragging { cursor: grabbing; scroll-behavior: auto; }
+.tutorial-carousel.is-dragging video { pointer-events: none; }
