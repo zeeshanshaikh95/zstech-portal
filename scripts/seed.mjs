@@ -53,6 +53,9 @@ const publicImages = {
   bottles: 'https://zstech.space/images/social-bm-bottles.jpg',
 };
 
+const demoInvoiceUrl = env.DEMO_INVOICE_URL || '/assets/demo-invoice.png';
+const demoQrUrl = env.DEMO_QR_URL || '/assets/demo-upi-qr.png';
+
 function log(message) {
   console.log(`• ${message}`);
 }
@@ -311,7 +314,7 @@ async function main() {
     due_date: day(-30),
     amount: 25000,
     status: 'paid',
-    cloudinary_url: '/assets/demo-invoice.png',
+    cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: '50% before design, 50% after completion.',
     paid_at: iso(new Date(Date.now() - 28 * 86400000)),
@@ -323,7 +326,7 @@ async function main() {
     due_date: day(10),
     amount: 25000,
     status: 'due',
-    cloudinary_url: '/assets/demo-invoice.png',
+    cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: 'Final 50% after the store is fully complete.',
   });
@@ -409,7 +412,7 @@ async function main() {
     due_date: day(-5),
     amount: 40000,
     status: 'due',
-    cloudinary_url: '/assets/demo-invoice.png',
+    cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: '50% before design, 50% after completion.',
   });
@@ -420,7 +423,7 @@ async function main() {
     due_date: day(-45),
     amount: 40000,
     status: 'paid',
-    cloudinary_url: '/assets/demo-invoice.png',
+    cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: 'First 50% payment received. Thank you.',
     paid_at: iso(new Date(Date.now() - 43 * 86400000)),
@@ -468,7 +471,7 @@ async function main() {
     .from('private_settings')
     .update({
       upi_id: 'zstech@upi',
-      upi_qr_url: '/assets/demo-upi-qr.png',
+      upi_qr_url: demoQrUrl,
       updated_at: new Date().toISOString(),
     })
     .eq('id', 1);
