@@ -56,6 +56,12 @@ Deno.serve(async (req) => {
     full_name?: string;
     business_name?: string;
     phone?: string;
+    address?: string;
+    city?: string;
+    state?: string;
+    gstin?: string;
+    notes?: string;
+    services?: string[];
   };
 
   try {
@@ -69,6 +75,12 @@ Deno.serve(async (req) => {
   const fullName = payload.full_name?.trim() ?? '';
   const businessName = payload.business_name?.trim() ?? '';
   const phone = payload.phone?.trim() ?? '';
+  const address = payload.address?.trim() ?? '';
+  const city = payload.city?.trim() ?? '';
+  const state = payload.state?.trim() ?? '';
+  const gstin = payload.gstin?.trim() ?? '';
+  const notes = payload.notes?.trim() ?? '';
+  const services = Array.isArray(payload.services) ? payload.services.filter(Boolean) : [];
 
   if (!email || !password || !fullName || !businessName) {
     return json({ error: 'Email, password, name and business name are required.' }, 400);
@@ -97,6 +109,11 @@ Deno.serve(async (req) => {
 
   const clientId = created.user.id;
 
+  await admin
+    .from('profiles')
+    .update({ address, city, state, gstin, notes, services })
+    .eq('id', clientId);
+
   const { data: thread } = await admin
     .from('chat_threads')
     .select('id')
@@ -119,6 +136,13 @@ Deno.serve(async (req) => {
       email,
       full_name: fullName,
       business_name: businessName,
+      phone,
+      address,
+      city,
+      state,
+      gstin,
+      notes,
+      services,
     },
   });
 });

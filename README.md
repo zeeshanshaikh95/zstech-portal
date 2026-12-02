@@ -12,10 +12,31 @@ Private client portal for ZS Tech at `my.zstech.space`.
 ## What is already in this repo
 
 - `supabase/migrations/0001_init.sql` — tables, indexes, RLS policies, storage policies, realtime, RPCs
+- `supabase/migrations/0002_admin_tools.sql` — leads, projects, social posts, website content, invoice generator fields, business settings and security events
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
+- `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
+- `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
+- `src/exporters.js` — Excel workbook, JSON backup and invoice PDF generator
 - `scripts/build.mjs` — builds `dist/` and injects the public Supabase config at deploy time
-- `scripts/seed.mjs` — creates the admin and demo accounts plus demo projects, invoices, calendar, chat, feedback and referrals
+- `scripts/seed.mjs` — creates the admin and demo accounts plus demo projects, invoices, calendar, chat, feedback, referrals, leads, projects, social posts and website content
 - `.github/workflows/deploy.yml` — GitHub Pages deployment
+
+## Admin panel
+
+`https://my.zstech.space/admin/` is the only admin panel. The old demo admin under `zstech.space/admin` is removed and only redirects to the new panel.
+
+- Overview: revenue chart, paid this month, outstanding, total invoiced, counts, deadlines, new leads and recent messages
+- Clients: create, search, full CRM profile, edit, delete, client detail with projects, invoices and outstanding money
+- Leads: add/edit/delete, services, source, status, follow-up date, notes, quote tier, WhatsApp link
+- Projects: client, services, budget, quote tier, dates, description, status, progress, filters, overdue highlight
+- Services, calendar, invoices, chat inbox, queries, feedback, referrals and expiries
+- Invoices: line items, discount, 18% GST default, draft/sent/paid/overdue, edit/delete, mark paid, real PDF download and print
+- Social: platform, date, status and “Open Postiz”
+- Website content: edit services, testimonials and FAQs, hide/show, export JSON
+- Exports: one Excel workbook with Clients, Invoices, Invoice Items and Summary; JSON backup and restore
+- Security: device name, session expiry, login events, failed attempts on this device, sign out other devices and 2FA guidance
+- Settings: business, GSTIN, invoice prefix/number, tax, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary and UPI QR
+- “Ask admin” bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
 
 ## 1. Create the Supabase project
 
@@ -29,10 +50,11 @@ Private client portal for ZS Tech at `my.zstech.space`.
 
 ## 2. Run the database migration
 
-Open **SQL Editor** in Supabase and run the full contents of:
+Open **SQL Editor** in Supabase and run the full contents of both files, in order:
 
 ```text
 supabase/migrations/0001_init.sql
+supabase/migrations/0002_admin_tools.sql
 ```
 
 Or use the Supabase CLI:
@@ -73,13 +95,14 @@ This creates:
 
 Both demo clients must change their temporary password on first login.
 
-## 5. Deploy the Edge Function
+## 5. Deploy the Edge Functions
 
 ```bash
 supabase functions deploy admin-create-client
+supabase functions deploy admin-delete-client
 ```
 
-The function uses the automatically available `SUPABASE_SERVICE_ROLE_KEY` inside Supabase. Do not put that key in the frontend.
+The functions use the automatically available `SUPABASE_SERVICE_ROLE_KEY` inside Supabase. Do not put that key in the frontend.
 
 ## 6. Deploy the frontend
 
@@ -129,18 +152,23 @@ Unsigned uploads are used so no secret key ever reaches the browser. Keep the pr
 
 The demo invoice and demo UPI QR are bundled with the portal, so you can test everything before Cloudinary is connected.
 
+## Website content
+
+The admin **Website content** screen stores services, testimonials and FAQs in Supabase and can export them as `zstech-content.json`. The public `zstech.space` site is a static build, so publish the exported JSON with the site (or connect the public site to the `site_content` table later). The table is public-read, so a runtime fetch can be added without exposing admin data.
+
 ## Security model
 
 - Clients can only read their own rows (`client_id = auth.uid()`).
 - Admin access is checked against `profiles.role = 'admin'`.
 - Clients cannot read other clients' services, invoices, calendar, chat, files, feedback or referrals.
+- Clients never see draft invoices; drafts are filtered by RLS.
 - The help bot reads only `src/public-knowledge.json` (public pages/FAQ) and never queries Supabase private tables.
-- The service role key is used only by the seed script and the `admin-create-client` Edge Function.
+- The admin “Ask admin” bot is local rules only. It never calls an AI service and never reads client portal data.
+- The service role key is used only by the seed script and the two admin Edge Functions.
 - `.env.local` is ignored by git.
 
 ## Not in V1
 
 - Document signing
 - Card payments / Stripe
-- Automatic invoice generation
 - Welcome video

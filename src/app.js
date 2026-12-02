@@ -102,6 +102,15 @@ const invoiceStatus = (invoice) => {
   return { key: 'due', label: t('invoices.due'), className: 'chip-amber' };
 };
 
+const invoiceTotals = (invoice) => {
+  const items = Array.isArray(invoice?.items) ? invoice.items : [];
+  const subtotal = items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.rate) || 0), 0);
+  const discountAmount = subtotal * ((Number(invoice?.discount) || 0) / 100);
+  const taxable = subtotal - discountAmount;
+  const taxAmount = taxable * ((invoice?.tax_rate == null ? 18 : Number(invoice.tax_rate)) / 100);
+  return { subtotal, discountAmount, taxAmount, total: taxable + taxAmount };
+};
+
 const stageNames = (type) => {
   const translated = list(`services.stages.${type}`);
   return Array.isArray(translated) && translated.length ? translated : STAGES[type] || STAGES.website;
@@ -604,11 +613,26 @@ function renderInvoiceDetail() {
   const status = invoiceStatus(invoice);
   const fileUrl = invoice.cloudinary_url || '';
   const isPdf = invoice.file_type === 'pdf' || /\.pdf($|\?)/i.test(fileUrl);
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  const totals = invoiceTotals(invoice);
+  const lines = items.length
+    ? `<div class="invoice-lines">
+        <table class="invoice-lines-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((item) => `<tr><td>${esc(item.description)}</td><td>${esc(String(item.qty))}</td><td>${esc(money(item.rate, invoice.currency))}</td><td>${esc(money((Number(item.qty) || 0) * (Number(item.rate) || 0), invoice.currency))}</td></tr>`).join('')}</tbody></table>
+        <div class="invoice-lines-total">
+          <span>Subtotal <b>${esc(money(totals.subtotal, invoice.currency))}</b></span>
+          ${Number(invoice.discount) ? `<span>Discount ${esc(String(invoice.discount))}% <b>-${esc(money(totals.discountAmount, invoice.currency))}</b></span>` : ''}
+          <span>GST ${esc(String(invoice.tax_rate ?? 18))}% <b>${esc(money(totals.taxAmount, invoice.currency))}</b></span>
+          <span class="grand">Total <b>${esc(money(totals.total, invoice.currency))}</b></span>
+        </div>
+      </div>`
+    : '';
   const file = fileUrl
     ? isPdf
       ? `<iframe src="${esc(fileUrl)}" title="${esc(t('invoices.viewFile'))}"></iframe>`
       : `<img src="${esc(fileUrl)}" alt="${esc(t('invoices.viewFile'))}" loading="lazy">`
-    : `<div class="empty" style="border:0">${esc(t('invoices.fileMissing'))}</div>`;
+    : lines
+      ? ''
+      : `<div class="empty" style="border:0">${esc(t('invoices.fileMissing'))}</div>`;
   const qr = state.settings.upi_qr_url
     ? `<div class="qr-box"><img src="${esc(state.settings.upi_qr_url)}" alt="UPI QR code"></div>`
     : `<div class="empty">${esc(t('invoices.noQr'))}</div>`;
@@ -622,7 +646,8 @@ function renderInvoiceDetail() {
     )}
     <div class="invoice-detail">
       <div>
-        <div class="invoice-frame">${file}</div>
+        ${lines}
+        ${file ? `<div class="invoice-frame" style="margin-top:${lines ? '12px' : '0'}">${file}</div>` : ''}
         ${fileUrl ? `<a class="btn btn-outline" style="margin-top:12px" href="${esc(fileUrl)}" download target="_blank" rel="noopener noreferrer">${icon('download')} ${esc(t('invoices.download'))}</a>` : ''}
       </div>
       <aside class="pay-card">
