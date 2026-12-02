@@ -37,7 +37,7 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Social: platform, date, status and “Open Postiz”
 - Website content: edit services, testimonials and FAQs, hide/show, export JSON
 - Exports: one Excel workbook with Clients, Invoices, Invoice Items and Summary; JSON backup and restore
-- Security: device name, session expiry, login events, failed attempts on this device, sign out other devices and 2FA guidance
+- Security: device name, session expiry, login events, failed attempts on this device, sign out other devices, 2FA guidance, send a client password reset email, set a temporary client password, and log a client out of every device
 - Settings: business, GSTIN, invoice prefix/number, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary (UPI QR) and UPI QR
 - “Ask admin” bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
 
@@ -149,6 +149,13 @@ The demo invoice and demo UPI QR are bundled so the portal works before any uplo
 ## Website content
 
 The admin **Website content** screen stores services, testimonials and FAQs in Supabase. The public `zstech.space` site fetches the public `site_content` table at runtime, so changes appear after a refresh. The admin can also export the content as `zstech-content.json`.
+
+## Client sessions and password reset
+
+- Client sessions persist across visits. Supabase refreshes the login token automatically.
+- Admin → **Security → Client sessions** can **send a reset email**, **set a temporary password**, or **log out client** from every device.
+- Setting a temporary password also logs the client out everywhere and forces a password change on next login.
+- The client **Forgot password?** link sends a Supabase reset email. Configure custom SMTP in Supabase for production; the built-in email service is rate-limited. Use the admin temporary password if the email does not arrive.
 
 ## Security model
 

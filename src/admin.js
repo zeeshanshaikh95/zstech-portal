@@ -1,6 +1,6 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202m';
-import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202m';
-import { initChatbot } from './admin-chatbot.js?v=20261202m';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202n';
+import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202n';
+import { initChatbot } from './admin-chatbot.js?v=20261202n';
 import {
   downloadBlob,
   downloadInvoicePdf,
@@ -9,7 +9,7 @@ import {
   invoiceTotals,
   inrValue,
   printInvoicePdf,
-} from './exporters.js?v=20261202m';
+} from './exporters.js?v=20261202n';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
@@ -771,7 +771,7 @@ function renderSecurityAdmin() {
     <section class="admin-section">
       <h2>Client sessions</h2>
       <p class="small muted">Clients stay signed in across visits. You can send a password reset email or log a client out of every device here.</p>
-      ${state.clients.length ? `<div class="admin-list" style="margin-top:12px">${state.clients.map((client) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(client.business_name || client.full_name)}</strong><small>${esc(client.full_name)} · ${esc(client.email)}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="client-reset-email" data-id="${esc(client.id)}">Send reset email</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="client-logout" data-id="${esc(client.id)}">Log out client</button></div></div>`).join('')}</div>` : `<div class="empty">No clients yet.</div>`}
+      ${state.clients.length ? `<div class="admin-list" style="margin-top:12px">${state.clients.map((client) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(client.business_name || client.full_name)}</strong><small>${esc(client.full_name)} · ${esc(client.email)}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-action="client-temp-password" data-id="${esc(client.id)}">Set temp password</button><button type="button" class="btn btn-outline btn-sm" data-action="client-reset-email" data-id="${esc(client.id)}">Send reset email</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="client-logout" data-id="${esc(client.id)}">Log out client</button></div></div>`).join('')}</div>` : `<div class="empty">No clients yet.</div>`}
     </section>
 
     <section class="admin-section">
@@ -1390,6 +1390,23 @@ async function sendClientResetEmail(clientId) {
   const { error } = await db.auth.resetPasswordForEmail(client.email, { redirectTo: `${location.origin}/` });
   if (error) throw error;
   toast(`Password reset email sent to ${client.email}`);
+}
+
+async function setClientTempPassword(clientId) {
+  const client = state.clients.find((item) => item.id === clientId);
+  if (!client) return;
+  const { data, error } = await db.functions.invoke('admin-set-password', { body: { client_id: clientId } });
+  if (error) throw new Error(error.message || 'Could not reset the password.');
+  if (data?.error) throw new Error(data.error);
+  openModal(`
+    <div class="modal-head"><div><h2>Temporary password</h2><p>Give this to the client. They must change it on first login.</p></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
+    <div class="admin-form">
+      <div class="field"><label>Email</label><input value="${esc(data.email || client.email)}" readonly></div>
+      <div class="field"><label>Temporary password</label><input value="${esc(data.password)}" readonly></div>
+      <div class="admin-item-actions"><button type="button" class="btn btn-primary" data-action="copy-temp-password" data-password="${esc(data.password)}">Copy password</button><button type="button" class="btn btn-ghost" data-action="close-modal">Close</button></div>
+      <p class="small muted">The client has been logged out everywhere. Old sessions and the old password no longer work.</p>
+    </div>
+  `);
 }
 
 async function handleSession(session) {
@@ -2551,6 +2568,18 @@ function handleClick(event) {
     return;
   }
 
+  if (action === 'client-temp-password') {
+    const client = state.clients.find((item) => item.id === actionEl.dataset.id);
+    if (!client) return;
+    askConfirm('Set a temporary password?', `This logs ${client.business_name || client.full_name} out everywhere and replaces their password. They must change it on first login.`, async () => {
+      try { await setClientTempPassword(client.id); } catch (error) { toast(error.message, 'error'); }
+    }, true);
+    return;
+  }
+  if (action === 'copy-temp-password') {
+    navigator.clipboard?.writeText(actionEl.dataset.password || '').then(() => toast('Temporary password copied'));
+    return;
+  }
   if (action === 'client-logout') {
     const client = state.clients.find((item) => item.id === actionEl.dataset.id);
     if (!client) return;

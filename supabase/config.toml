@@ -8,3 +8,6 @@ verify_jwt = true
 
 [functions.admin-logout-client]
 verify_jwt = true
+
+[functions.admin-set-password]
+verify_jwt = true
