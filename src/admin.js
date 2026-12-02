@@ -31,6 +31,12 @@ const SOURCE_OPTIONS = ['Website', 'WhatsApp', 'Instagram', 'Referral', 'Chat', 
 const PROJECT_STATUSES = ['planning', 'in-progress', 'review', 'live', 'paused'];
 const SOCIAL_PLATFORMS = ['Instagram', 'LinkedIn', 'YouTube', 'Facebook', 'X'];
 const SOCIAL_STATUSES = ['idea', 'draft', 'scheduled', 'published'];
+const PAYMENT_STAGES = [
+  ['unpaid', 'Not paid'],
+  ['half_advance', '50% paid - advance'],
+  ['half_final', '50% paid - final'],
+  ['full', '100% paid'],
+];
 const CONTENT_KINDS = [
   ['services', 'Services'],
   ['testimonials', 'Testimonials'],
@@ -181,6 +187,17 @@ const quoteText = (record) => quoteLabel(record?.services || [], record?.quote_t
 
 const options = (values, selected) =>
   values.map((value) => `<option value="${esc(value)}" ${String(selected) === String(value) ? 'selected' : ''}>${esc(label(value))}</option>`).join('');
+
+const paymentStageLabel = (value) =>
+  PAYMENT_STAGES.find(([key]) => key === value)?.[1] || 'Not paid';
+
+const paymentStageChip = (value) => {
+  if (value === 'full') return 'chip-green';
+  if (value === 'half_advance' || value === 'half_final') return 'chip-amber';
+  return '';
+};
+
+const hasInvoiceFile = (invoice) => Boolean(invoice?.storage_path || invoice?.cloudinary_url);
 
 const serviceChecks = (selected = [], name = 'services') => {
   const chosen = new Set(selected || []);
@@ -873,7 +890,7 @@ function renderInvoicesAdmin() {
         <h2>Invoices</h2>
         <button type="button" class="btn btn-primary btn-sm" data-action="new-invoice">${icon('plus')} Create invoice</button>
       </div>
-      <p class="small muted">Create GST invoices with line items, download a PDF or print. Clients only see sent and paid invoices - never drafts.</p>
+      <p class="small muted">Upload an existing invoice file or build one from line items. Choose what the client paid. Clients only see sent and paid invoices - never drafts.</p>
       <div class="admin-grid" style="margin-top:14px">
         <div class="admin-stat"><span>Invoices shown</span><strong>${invoices.length}</strong></div>
         <div class="admin-stat"><span>Total</span><strong>${esc(moneyValue(total))}</strong></div>
@@ -887,7 +904,7 @@ function renderInvoicesAdmin() {
       ${invoices.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Invoice</th><th>Client</th><th>Issued</th><th>Due</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${invoices.map((invoice) => {
         const client = state.clients.find((item) => item.id === invoice.client_id);
         const overdue = invoice.status !== 'paid' && invoice.due_date && invoice.due_date < new Date().toISOString().slice(0, 10);
-        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || '—')}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || '—')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">${invoice.cloudinary_url ? 'File' : 'PDF'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
+        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || '—')}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || '—')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}${invoice.payment_stage && invoice.payment_stage !== 'unpaid' ? `<br><span class="chip ${paymentStageChip(invoice.payment_stage)}">${esc(paymentStageLabel(invoice.payment_stage))}</span>` : ''}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">${hasInvoiceFile(invoice) ? 'File' : 'PDF'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
       }).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No invoices match this filter.</div>`}
     </section>
 
@@ -1000,10 +1017,7 @@ function renderSettingsAdmin() {
           <div class="field"><label>Invoice prefix</label><input name="invoice_prefix" value="${esc(state.settings.invoice_prefix || '')}" placeholder="ZS/2026-27/"></div>
           <div class="field"><label>Next invoice number</label><input name="next_invoice_number" type="number" min="1" value="${Number(state.settings.next_invoice_number) || 1}"></div>
         </div>
-        <div class="form-row">
-          <div class="field"><label>Default tax rate (%)</label><input name="default_tax_rate" type="number" min="0" max="100" step="0.5" value="${Number(state.settings.default_tax_rate) || 18}"></div>
-          <div class="field"><label>Postiz URL</label><input name="postiz_url" value="${esc(state.settings.postiz_url || '')}" placeholder="https://app.postiz.com"></div>
-        </div>
+        <div class="field"><label>Postiz URL</label><input name="postiz_url" value="${esc(state.settings.postiz_url || '')}" placeholder="https://app.postiz.com"></div>
 
         <h3 class="form-title">Bank details (shown on invoices)</h3>
         <div class="form-row">
@@ -1599,8 +1613,9 @@ async function createInvoice(payload) {
     amount: items.length ? totals.total : Number(payload.amount) || 0,
     status: payload.status || 'draft',
     items,
-    discount: Number(payload.discount) || 0,
-    tax_rate: payload.tax_rate ?? state.settings.default_tax_rate ?? 18,
+    discount: 0,
+    tax_rate: 0,
+    payment_stage: payload.payment_stage || 'unpaid',
   };
   const { data, error } = await db.from('invoices').insert(row).select('*').single();
   if (error) throw error;
@@ -1642,6 +1657,28 @@ async function uploadToCloudinary(file) {
   const data = await response.json();
   if (!response.ok || !data.secure_url) throw new Error(data.error?.message || 'Upload failed');
   return data.secure_url;
+}
+
+async function uploadInvoiceFile(file, clientId) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = `${clientId}/${Date.now()}-${safeName}`;
+  const { error } = await db.storage.from('invoices').upload(path, file, { upsert: false });
+  if (error) throw new Error(error.message);
+  return { path, name: file.name };
+}
+
+async function openInvoiceFile(invoice) {
+  if (invoice.storage_path) {
+    const { data, error } = await db.storage.from('invoices').createSignedUrl(invoice.storage_path, 3600);
+    if (error) { toast(error.message, 'error'); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+    return true;
+  }
+  if (invoice.cloudinary_url) {
+    window.open(invoice.cloudinary_url, '_blank', 'noopener');
+    return true;
+  }
+  return false;
 }
 
 async function saveService(form, id) {
@@ -1686,7 +1723,7 @@ async function addService(form) {
 }
 
 async function markPaid(id) {
-  const { error } = await db.from('invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
+  const { error } = await db.from('invoices').update({ status: 'paid', payment_stage: 'full', paid_at: new Date().toISOString() }).eq('id', id);
   if (error) { toast(error.message, 'error'); return; }
   toast(t('admin.invoicePaid'));
   await loadInvoices('');
@@ -1830,7 +1867,6 @@ async function saveSettings(form) {
     gstin: form.querySelector('[name="gstin"]').value.trim(),
     invoice_prefix: form.querySelector('[name="invoice_prefix"]').value.trim(),
     next_invoice_number: Number(form.querySelector('[name="next_invoice_number"]').value || 1),
-    default_tax_rate: Number(form.querySelector('[name="default_tax_rate"]').value || 18),
     bank_name: form.querySelector('[name="bank_name"]').value.trim(),
     account_name: form.querySelector('[name="account_name"]').value.trim(),
     account_number: form.querySelector('[name="account_number"]').value.trim(),
@@ -2031,12 +2067,8 @@ function updateInvoicePreview(form) {
     target.innerHTML = `No line items · invoice amount ${esc(moneyValue(amount))}`;
     return;
   }
-  const totals = invoiceTotals({
-    items,
-    discount: Number(form.querySelector('[name="discount"]').value) || 0,
-    tax_rate: Number(form.querySelector('[name="tax_rate"]').value) || 0,
-  });
-  target.innerHTML = `Subtotal ${esc(moneyValue(totals.subtotal))} · Discount ${esc(moneyValue(totals.discountAmount))} · GST ${esc(moneyValue(totals.taxAmount))} · <strong>Total ${esc(moneyValue(totals.total))}</strong>`;
+  const subtotal = items.reduce((sum, item) => sum + item.qty * item.rate, 0);
+  target.innerHTML = `Invoice total <strong>${esc(moneyValue(subtotal))}</strong>`;
 }
 
 function openInvoiceModal(invoice = null, presetClient = '') {
@@ -2046,13 +2078,13 @@ function openInvoiceModal(invoice = null, presetClient = '') {
     invoice_date: new Date().toISOString().slice(0, 10),
     due_date: '',
     status: 'draft',
+    payment_stage: 'unpaid',
     items: [],
-    discount: 0,
-    tax_rate: state.settings.default_tax_rate || 18,
     notes: '',
   };
+  const currentFileName = record.file_name || (hasInvoiceFile(record) ? 'attached file' : '');
   openModal(`
-    <div class="modal-head"><div><h2>${invoice ? 'Edit invoice' : 'Create invoice'}</h2><p>Line items, GST and the business details from Settings.</p></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
+    <div class="modal-head"><div><h2>${invoice ? 'Edit invoice' : 'Create invoice'}</h2><p>Upload the invoice file, choose what the client paid, and link it to a client.</p></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
     <form class="admin-form invoice-form" data-admin-form="invoice" data-id="${invoice ? esc(invoice.id) : ''}">
       <div class="form-row">
         <div class="field"><label>Client *</label><select name="client_id" required>${clientOptions(record.client_id || '')}</select></div>
@@ -2063,31 +2095,27 @@ function openInvoiceModal(invoice = null, presetClient = '') {
         <div class="field"><label>Due date</label><input name="due_date" type="date" value="${esc(record.due_date || '')}"></div>
       </div>
       <div class="form-row">
+        <div class="field"><label>Payment received</label><select name="payment_stage">${PAYMENT_STAGES.map(([key, text]) => `<option value="${key}" ${record.payment_stage === key ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select><small>Website rule: 50% before work, 50% after. Use one invoice for each half.</small></div>
         <div class="field"><label>Status</label><select name="status">${options(['draft', 'sent', 'paid', 'overdue'], record.status)}</select></div>
-        <div class="field"><label>Notes</label><input name="notes" value="${esc(record.notes || '')}"></div>
       </div>
+      <div class="field"><label>Notes</label><input name="notes" value="${esc(record.notes || '')}"></div>
       <div class="field">
-        <label>Attach an existing invoice (PDF or image)</label>
+        <label>Attach the invoice file (PDF or image)</label>
         <input name="invoice_file" type="file" accept="image/*,.pdf">
-        <small>Upload an invoice you already made. It is linked to the client selected above and only that client can see it in their portal.</small>
+        <small>Pick the file from your computer. It is stored privately and only the client selected above can open it in their portal.</small>
       </div>
-      <div class="form-row">
-        <div class="field"><label>Or paste the file URL</label><input name="cloudinary_url" value="${esc(record.cloudinary_url || '')}" placeholder="https://res.cloudinary.com/..."></div>
-        <div class="field"><label>Amount (INR) when there are no line items</label><input name="amount" type="number" min="0" step="1" value="${Number(record.amount) || (invoice ? invoiceTotal(record) : 0)}"></div>
-      </div>
-      ${record.cloudinary_url ? `<p class="small muted">Current file: <a class="textlink" href="${esc(record.cloudinary_url)}" target="_blank" rel="noopener noreferrer">open invoice file</a></p>` : ''}
+      <input type="hidden" name="cloudinary_url" value="${esc(record.cloudinary_url || '')}">
+      <div class="field"><label>Amount (INR) when there are no line items</label><input name="amount" type="number" min="0" step="1" value="${Number(record.amount) || (invoice ? invoiceTotal(record) : 0)}"></div>
+      ${currentFileName ? `<p class="small muted">Current file attached: <b>${esc(currentFileName)}</b>. Choose a new file above to replace it.</p>` : ''}
       <div class="field"><label>Line items</label>
         <div class="invoice-items" data-invoice-items>
           ${(record.items || []).map(invoiceItemRow).join('')}
         </div>
         <button type="button" class="btn btn-outline btn-sm" data-action="add-item" style="margin-top:8px">${icon('plus')} Add line</button>
-      </div>
-      <div class="form-row">
-        <div class="field"><label>Discount %</label><input name="discount" type="number" min="0" max="100" step="0.5" value="${Number(record.discount) || 0}"></div>
-        <div class="field"><label>GST %</label><input name="tax_rate" type="number" min="0" max="100" step="0.5" value="${Number(record.tax_rate) || 18}"></div>
+        <small>Optional when you upload a file. Add a line only when you want the portal to build the total for you.</small>
       </div>
       <div class="invoice-total-strip" data-invoice-total></div>
-      <div class="admin-item-actions" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">${invoice ? 'Save invoice' : 'Create draft'}</button></div>
+      <div class="admin-item-actions" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">${invoice ? 'Save invoice' : 'Create invoice'}</button></div>
     </form>
   `);
   const form = overlay.querySelector('form[data-admin-form="invoice"]');
@@ -2373,9 +2401,10 @@ function handleClick(event) {
   if (action === 'invoice-pdf' || action === 'invoice-print') {
     const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id);
     if (!invoice) return;
-    if (invoice.cloudinary_url) {
-      window.open(invoice.cloudinary_url, '_blank', 'noopener');
-      toast('Opened the attached invoice file');
+    if (hasInvoiceFile(invoice)) {
+      openInvoiceFile(invoice).then((opened) => {
+        if (opened) toast('Opened the attached invoice file');
+      });
       return;
     }
     const client = state.clients.find((item) => item.id === invoice.client_id);
@@ -2557,6 +2586,7 @@ async function saveContentForm(form, id) {
 
 async function saveInvoiceForm(form, id) {
   const current = id ? state.invoices.find((invoice) => invoice.id === id) : null;
+  const clientId = form.querySelector('[name="client_id"]').value;
   const items = [...form.querySelectorAll('[data-item-row]')].map((row) => ({
     description: row.querySelector('[name="item_description"]').value.trim(),
     qty: Number(row.querySelector('[name="item_qty"]').value || 0),
@@ -2564,10 +2594,15 @@ async function saveInvoiceForm(form, id) {
   })).filter((item) => item.description);
 
   const file = form.querySelector('[name="invoice_file"]')?.files?.[0];
-  let fileUrl = form.querySelector('[name="cloudinary_url"]').value.trim() || current?.cloudinary_url || '';
+  let storagePath = current?.storage_path || '';
+  let fileName = current?.file_name || '';
+  let legacyUrl = current?.cloudinary_url || '';
   if (file) {
     try {
-      fileUrl = await uploadToCloudinary(file);
+      const uploaded = await uploadInvoiceFile(file, clientId);
+      storagePath = uploaded.path;
+      fileName = uploaded.name;
+      legacyUrl = '';
     } catch (error) {
       toast(error.message, 'error');
       return;
@@ -2575,27 +2610,38 @@ async function saveInvoiceForm(form, id) {
   }
 
   const amount = Number(form.querySelector('[name="amount"]')?.value || 0);
-  if (!items.length && !fileUrl && !amount) {
+  if (!items.length && !storagePath && !legacyUrl && !amount) {
     toast('Add a line item, attach the invoice file, or enter the amount.', 'error');
     return;
   }
 
+  const paymentStage = form.querySelector('[name="payment_stage"]').value;
+  let status = form.querySelector('[name="status"]').value;
+  if (paymentStage === 'full') status = 'paid';
+  if (paymentStage !== 'full' && status === 'paid') status = 'sent';
+  if (paymentStage !== 'unpaid' && status === 'draft') status = 'sent';
+
+  const fileType = file
+    ? file.type === 'application/pdf' ? 'pdf' : 'image'
+    : current?.file_type || (/\.pdf$/i.test(fileName) ? 'pdf' : 'image');
+
   const payload = {
-    client_id: form.querySelector('[name="client_id"]').value,
+    client_id: clientId,
     invoice_number: form.querySelector('[name="invoice_number"]').value.trim(),
     invoice_date: form.querySelector('[name="invoice_date"]').value || new Date().toISOString().slice(0, 10),
     due_date: form.querySelector('[name="due_date"]').value || null,
-    status: form.querySelector('[name="status"]').value,
+    status,
+    payment_stage: paymentStage,
     notes: form.querySelector('[name="notes"]').value.trim() || null,
     items,
     amount,
-    discount: Number(form.querySelector('[name="discount"]').value || 0),
-    tax_rate: Number(form.querySelector('[name="tax_rate"]').value || 0),
+    discount: 0,
+    tax_rate: 0,
+    storage_path: storagePath || null,
+    file_name: fileName || null,
+    cloudinary_url: legacyUrl || null,
+    file_type: fileType,
   };
-  if (fileUrl) {
-    payload.cloudinary_url = fileUrl;
-    payload.file_type = file?.type === 'application/pdf' || /\.pdf($|\?)/i.test(fileUrl) ? 'pdf' : 'image';
-  }
   try {
     if (id) await updateInvoice(id, payload);
     else await createInvoice(payload);

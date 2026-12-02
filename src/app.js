@@ -111,6 +111,25 @@ const invoiceTotals = (invoice) => {
   return { subtotal, discountAmount, taxAmount, total: taxable + taxAmount };
 };
 
+const PAYMENT_LABELS = {
+  unpaid: 'Not paid',
+  half_advance: '50% paid - advance',
+  half_final: '50% paid - final',
+  full: '100% paid',
+};
+
+const paymentLabel = (invoice) => PAYMENT_LABELS[invoice?.payment_stage] || (invoice?.status === 'paid' ? '100% paid' : 'Not paid');
+
+async function withInvoiceFiles(invoices) {
+  await Promise.all((invoices || []).map(async (invoice) => {
+    if (invoice.storage_path) {
+      const { data } = await db.storage.from('invoices').createSignedUrl(invoice.storage_path, 3600);
+      invoice.signed_url = data?.signedUrl || '';
+    }
+  }));
+  return invoices;
+}
+
 const stageNames = (type) => {
   const translated = list(`services.stages.${type}`);
   return Array.isArray(translated) && translated.length ? translated : STAGES[type] || STAGES.website;
@@ -611,7 +630,7 @@ function renderInvoiceDetail() {
     return `${pageHead(esc(t('invoices.title')), '')}<div class="empty">${esc(t('invoices.noInvoices'))}</div>`;
   }
   const status = invoiceStatus(invoice);
-  const fileUrl = invoice.cloudinary_url || '';
+  const fileUrl = invoice.signed_url || invoice.cloudinary_url || '';
   const isPdf = invoice.file_type === 'pdf' || /\.pdf($|\?)/i.test(fileUrl);
   const items = Array.isArray(invoice.items) ? invoice.items : [];
   const totals = invoiceTotals(invoice);
@@ -621,7 +640,7 @@ function renderInvoiceDetail() {
         <div class="invoice-lines-total">
           <span>Subtotal <b>${esc(money(totals.subtotal, invoice.currency))}</b></span>
           ${Number(invoice.discount) ? `<span>Discount ${esc(String(invoice.discount))}% <b>-${esc(money(totals.discountAmount, invoice.currency))}</b></span>` : ''}
-          <span>GST ${esc(String(invoice.tax_rate ?? 18))}% <b>${esc(money(totals.taxAmount, invoice.currency))}</b></span>
+          ${totals.taxAmount ? `<span>GST ${esc(String(invoice.tax_rate ?? 18))}% <b>${esc(money(totals.taxAmount, invoice.currency))}</b></span>` : ''}
           <span class="grand">Total <b>${esc(money(totals.total, invoice.currency))}</b></span>
         </div>
       </div>`
@@ -661,6 +680,7 @@ function renderInvoiceDetail() {
         </div>
         <p class="small dim" style="margin-top:12px">${esc(t('invoices.noPaidButton'))}</p>
         <div class="invoice-amount" style="margin-top:14px">${esc(money(invoice.amount, invoice.currency))}</div>
+        <p class="small muted" style="margin-top:6px">Payment: <b>${esc(paymentLabel(invoice))}</b></p>
         ${invoice.notes ? `<p class="small muted" style="margin-top:8px">${esc(invoice.notes)}</p>` : ''}
       </aside>
     </div>
@@ -882,21 +902,21 @@ async function loadView(view) {
     if (referrals.error) throw referrals.error;
     if (feedback.error) throw feedback.error;
     state.services = services.data || [];
-    state.invoices = invoices.data || [];
+    state.invoices = await withInvoiceFiles(invoices.data || []);
     state.referralEvents = referrals.data || [];
     state.feedback = feedback.data || [];
   } else if (view === 'invoices') {
     const uid = state.session.user.id;
     const { data, error } = await db.from('invoices').select('*').eq('client_id', uid).order('invoice_date', { ascending: false });
     if (error) throw error;
-    state.invoices = data || [];
+    state.invoices = await withInvoiceFiles(data || []);
     await loadSettings();
   } else if (view === 'invoice') {
     await loadSettings();
     if (!state.invoices.length) {
       const { data, error } = await db.from('invoices').select('*').eq('client_id', state.session.user.id).order('invoice_date', { ascending: false });
       if (error) throw error;
-      state.invoices = data || [];
+      state.invoices = await withInvoiceFiles(data || []);
     }
   } else if (view === 'calendar') {
     await loadCalendarData();

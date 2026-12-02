@@ -208,7 +208,7 @@ export const HELP_TEXT = `I can run the admin for you. Try:
 • add lead Mariyam Beauty, contact Amrin, phone 9000000010, services website and app, source Instagram
 • create project Auralis storefront for Auralis, services website and social media, due 2026-12-20
 • add "minimum" to a command to use the lower quote
-• create invoice for Glow by Parveen: website design 45000, photography 6000, discount 5, tax 18
+• create invoice for Glow by Parveen: website design 45000, photography 6000
 • mark ZS/2026-27/0003 as paid
 • move Mariyam Beauty to contacted
 • schedule Instagram post for 2026-12-05 about Auralis launch
@@ -365,15 +365,13 @@ function invoiceCommand(text, db) {
     text.match(/(?:bill to|client)\s*[:\-]?\s*([^:,\n]+)/i)?.[1] ||
     '';
   const clientHint = explicit.replace(/^client\s+/i, '').trim();
-  if (!clientHint) return reply('Which client is the invoice for? Example: create invoice for Glow by Parveen: website design 45000, tax 18');
+  if (!clientHint) return reply('Which client is the invoice for? Example: create invoice for Glow by Parveen: website design 45000');
   const client = findClient(db, clientHint);
   if (!client) return reply(`I could not find a client called **${clientHint}**. Add the client first, then try again.`);
 
   const items = parseItems(text);
   if (!items.length) return reply('Add the line items with amounts. Example: website design 45000, photography 6000');
 
-  const discount = percentFrom(text, 'discount');
-  const taxRate = percentFrom(text, 'tax') || Number(db.settings?.default_tax_rate) || 18;
   const due = parseDate(fieldAfter(text, ['due', 'due date']) || '') || (() => {
     const date = new Date();
     date.setDate(date.getDate() + 14);
@@ -385,9 +383,10 @@ function invoiceCommand(text, db) {
     invoice_date: parseDate(fieldAfter(text, ['issue', 'issue date']) || '') || todayISO(),
     due_date: due,
     status: 'draft',
+    payment_stage: 'unpaid',
     items,
-    discount,
-    tax_rate: taxRate,
+    discount: 0,
+    tax_rate: 0,
     notes: fieldAfter(text, ['notes', 'note']) || '',
   };
 
@@ -395,7 +394,7 @@ function invoiceCommand(text, db) {
   return makeAction(
     'invoice.create',
     data,
-    `Create invoice for **${client.business_name || client.full_name}**\n${items.map((item) => `• ${item.description} — Rs. ${inrValue(item.rate)}`).join('\n')}\nTotal: **Rs. ${inrValue(totals.total)}** (tax ${taxRate}%)`,
+    `Create invoice for **${client.business_name || client.full_name}**\n${items.map((item) => `• ${item.description} — Rs. ${inrValue(item.rate)}`).join('\n')}\nTotal: **Rs. ${inrValue(totals.total)}**`,
   );
 }
 

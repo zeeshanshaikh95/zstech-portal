@@ -6,13 +6,14 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Admin panel: `/admin/`
 - Frontend: static HTML/CSS/vanilla JS on GitHub Pages
 - Backend: Supabase (Postgres, Auth, Realtime, Storage)
-- Invoices: Cloudinary URLs (uploaded by admin)
+- Invoices: private Supabase Storage files uploaded by admin, plus generated PDFs
 - Payments: UPI QR only. **No Stripe, no card payments in this portal.**
 
 ## What is already in this repo
 
 - `supabase/migrations/0001_init.sql` — tables, indexes, RLS policies, storage policies, realtime, RPCs
-- `supabase/migrations/0002_admin_tools.sql` — leads, projects, social posts, website content, invoice generator fields, business settings and security events
+- `supabase/migrations/0002_admin_tools.sql` - leads, projects, social posts, website content, invoice generator fields, business settings and security events
+- `supabase/migrations/0003_invoice_files.sql` - private invoice storage bucket, uploaded file paths and 50%/100% payment stage
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
@@ -30,12 +31,12 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Leads: add/edit/delete, services, source, status, follow-up date, notes, quote tier, WhatsApp link
 - Projects: client, services, budget, quote tier, dates, description, status, progress, filters, overdue highlight
 - Services, calendar, invoices, chat inbox, queries, feedback, referrals and expiries
-- Invoices: line items, discount, 18% GST default, draft/sent/paid/overdue, edit/delete, mark paid, real PDF download and print
+- Invoices: upload a PDF/image from your computer or build one from line items; 50% advance, 50% final or 100% paid; draft/sent/paid/overdue; edit/delete, mark paid, PDF download and print
 - Social: platform, date, status and “Open Postiz”
 - Website content: edit services, testimonials and FAQs, hide/show, export JSON
 - Exports: one Excel workbook with Clients, Invoices, Invoice Items and Summary; JSON backup and restore
 - Security: device name, session expiry, login events, failed attempts on this device, sign out other devices and 2FA guidance
-- Settings: business, GSTIN, invoice prefix/number, tax, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary and UPI QR
+- Settings: business, GSTIN, invoice prefix/number, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary (UPI QR) and UPI QR
 - “Ask admin” bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
 
 ## 1. Create the Supabase project
@@ -131,37 +132,28 @@ At Spaceship DNS, add:
 
 Then set the custom domain to `my.zstech.space` in GitHub Pages and enable **Enforce HTTPS**.
 
-## 8. Cloudinary setup
+## 8. Invoice files and Cloudinary
 
-Invoices and the UPI QR image are stored on Cloudinary. The portal only stores the public URL.
+Invoice PDFs and images are uploaded from the admin to the private Supabase Storage bucket `invoices`. The bucket is not public. Admins can read every invoice file; a client can only create a signed link for files inside their own `client_id` folder. No Cloudinary URL is needed for invoices.
 
-1. Create a free account at <https://cloudinary.com>.
-2. Open **Settings → Upload → Upload presets → Add upload preset**.
-3. Name it `zstech_portal`.
-4. Set **Signing mode** to **Unsigned**.
-5. Optional: set a folder such as `zstech-portal`, and restrict allowed formats to images and PDFs.
-6. Save the preset.
-7. In the portal admin → **Settings**, enter:
-   - Cloudinary cloud name (from the Cloudinary dashboard)
-   - Unsigned upload preset (`zstech_portal`)
-   - WhatsApp number
-   - UPI ID
-8. Save. The admin can now upload invoice files and the UPI QR from the portal.
+Cloudinary is only used for the UPI QR image (optional). To change it:
 
-Unsigned uploads are used so no secret key ever reaches the browser. Keep the preset limited to the formats and file size you need. You can also upload manually in Cloudinary and paste the URL into the invoice form instead.
+1. Open the admin **Settings** screen.
+2. Upload the new UPI QR image, enter the UPI ID and save.
+3. The QR is uploaded with the Cloudinary unsigned preset `zstech_portal`.
 
-The demo invoice and demo UPI QR are bundled with the portal, so you can test everything before Cloudinary is connected.
+The demo invoice and demo UPI QR are bundled so the portal works before any uploads are added.
 
 ## Website content
 
-The admin **Website content** screen stores services, testimonials and FAQs in Supabase and can export them as `zstech-content.json`. The public `zstech.space` site is a static build, so publish the exported JSON with the site (or connect the public site to the `site_content` table later). The table is public-read, so a runtime fetch can be added without exposing admin data.
+The admin **Website content** screen stores services, testimonials and FAQs in Supabase. The public `zstech.space` site fetches the public `site_content` table at runtime, so changes appear after a refresh. The admin can also export the content as `zstech-content.json`.
 
 ## Security model
 
 - Clients can only read their own rows (`client_id = auth.uid()`).
 - Admin access is checked against `profiles.role = 'admin'`.
 - Clients cannot read other clients' services, invoices, calendar, chat, files, feedback or referrals.
-- Clients never see draft invoices; drafts are filtered by RLS.
+- Invoices and invoice files are filtered by `client_id`; draft invoices are hidden, and private invoice files use client-folder storage policies.
 - The help bot reads only `src/public-knowledge.json` (public pages/FAQ) and never queries Supabase private tables.
 - The admin “Ask admin” bot is local rules only. It never calls an AI service and never reads client portal data.
 - The service role key is used only by the seed script and the two admin Edge Functions.

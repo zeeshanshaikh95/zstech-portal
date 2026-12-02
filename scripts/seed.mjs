@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 
 const envPath = fileURLToPath(new URL('../.env.local', import.meta.url));
 const qrPath = fileURLToPath(new URL('../src/assets/demo-upi-qr.png', import.meta.url));
+const demoInvoicePath = fileURLToPath(new URL('../src/assets/demo-invoice.png', import.meta.url));
 
 const env = { ...process.env };
 if (existsSync(envPath)) {
@@ -165,7 +166,20 @@ async function addService(clientId, service) {
 }
 
 async function addInvoice(clientId, invoice) {
-  const { error } = await supabase.from('invoices').insert({ client_id: clientId, ...invoice });
+  const path = `${clientId}/demo-invoice.png`;
+  const file = readFileSync(demoInvoicePath);
+  const { error: uploadError } = await supabase.storage
+    .from('invoices')
+    .upload(path, file, { contentType: 'image/png', upsert: true });
+  if (uploadError) throw uploadError;
+  const { error } = await supabase.from('invoices').insert({
+    client_id: clientId,
+    ...invoice,
+    storage_path: path,
+    file_name: 'demo-invoice.png',
+    file_type: 'image',
+    cloudinary_url: null,
+  });
   if (error) throw error;
 }
 
@@ -314,6 +328,7 @@ async function main() {
     due_date: day(-30),
     amount: 25000,
     status: 'paid',
+    payment_stage: 'full',
     cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: '50% before design, 50% after completion.',
@@ -423,6 +438,7 @@ async function main() {
     due_date: day(-45),
     amount: 40000,
     status: 'paid',
+    payment_stage: 'full',
     cloudinary_url: demoInvoiceUrl,
     file_type: 'image',
     notes: 'First 50% payment received. Thank you.',

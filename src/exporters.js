@@ -85,6 +85,12 @@ export function buildWorkbook({ clients = [], invoices = [], summary = [] }) {
       String(invoice.invoice_date || '').slice(0, 10),
       String(invoice.due_date || '').slice(0, 10),
       invoice.status || '',
+      ({
+        unpaid: 'Not paid',
+        half_advance: '50% paid - advance',
+        half_final: '50% paid - final',
+        full: '100% paid',
+      })[invoice.payment_stage] || 'Not paid',
       totals.subtotal,
       totals.discountAmount,
       totals.taxAmount,
@@ -113,7 +119,7 @@ export function buildWorkbook({ clients = [], invoices = [], summary = [] }) {
   <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Top"/><Font ss:FontName="Calibri" ss:Size="11"/></Style>
  </Styles>
  ${sheet('Clients', ['Business', 'Contact', 'Email', 'Phone', 'City', 'State', 'GSTIN', 'Services', 'Client since'], clientRows, [150, 110, 170, 100, 80, 80, 100, 180, 80])}
- ${sheet('Invoices', ['Invoice', 'Client', 'Issued', 'Due', 'Status', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid on'], invoiceRows, [110, 150, 75, 75, 65, 80, 80, 70, 80, 75])}
+ ${sheet('Invoices', ['Invoice', 'Client', 'Issued', 'Due', 'Status', 'Payment', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid on'], invoiceRows, [110, 150, 75, 75, 65, 120, 80, 80, 70, 80, 75])}
  ${sheet('Invoice Items', ['Invoice', 'Client', 'Description', 'Qty', 'Rate', 'Amount'], itemRows, [110, 150, 240, 45, 80, 90])}
  ${sheet('Summary', ['Metric', 'Value'], summary, [220, 160])}
 </Workbook>`;
@@ -192,6 +198,12 @@ export function buildInvoicePdf(invoice, client, settings = {}) {
     ['Issued', String(invoice.invoice_date || '').slice(0, 10)],
     ['Due', String(invoice.due_date || '').slice(0, 10)],
     ['Status', String(invoice.status || '').toUpperCase()],
+    ['Payment', ({
+      unpaid: 'Not paid',
+      half_advance: '50% paid - advance',
+      half_final: '50% paid - final',
+      full: '100% paid',
+    })[invoice.payment_stage] || 'Not paid'],
   ];
   meta.forEach(([label, value], index) => {
     commands.push(text(402, y - 17 - index * 14, label, 8.5, false, '0.45 0.5 0.58'));
@@ -234,7 +246,7 @@ export function buildInvoicePdf(invoice, client, settings = {}) {
   const rows = [
     ['Subtotal', totals.subtotal],
     totals.discount ? [`Discount (${totals.discount}%)`, -totals.discountAmount] : null,
-    [`GST (${totals.taxRate}%)`, totals.taxAmount],
+    totals.taxAmount ? [`GST (${totals.taxRate}%)`, totals.taxAmount] : null,
     ['Total', totals.total],
   ].filter(Boolean);
 
