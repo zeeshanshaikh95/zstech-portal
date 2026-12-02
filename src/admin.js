@@ -402,6 +402,8 @@ function renderOverview() {
       <div class="admin-stat"><span>Outstanding</span><strong class="stat-amber">${esc(moneyValue(outstanding))}</strong></div>
       <div class="admin-stat"><span>Total invoiced</span><strong>${esc(moneyValue(totalInvoiced))}</strong></div>
       <div class="admin-stat"><span>Clients</span><strong>${state.clients.length}</strong></div>
+      <div class="admin-stat"><span>Projects</span><strong>${state.projects.length}</strong></div>
+      <div class="admin-stat"><span>Invoices</span><strong>${state.invoices.length}</strong></div>
       <div class="admin-stat"><span>Open projects</span><strong>${openProjects.length}</strong></div>
       <div class="admin-stat"><span>Unpaid invoices</span><strong>${state.invoices.filter((invoice) => invoice.status !== 'paid' && invoice.status !== 'draft').length}</strong></div>
       <div class="admin-stat"><span>New leads</span><strong>${newLeads.length}</strong></div>
