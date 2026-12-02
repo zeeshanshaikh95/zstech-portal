@@ -1,6 +1,6 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202n';
-import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202n';
-import { initChatbot } from './admin-chatbot.js?v=20261202n';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202o';
+import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202o';
+import { initChatbot } from './admin-chatbot.js?v=20261202o';
 import {
   downloadBlob,
   downloadInvoicePdf,
@@ -9,7 +9,7 @@ import {
   invoiceTotals,
   inrValue,
   printInvoicePdf,
-} from './exporters.js?v=20261202n';
+} from './exporters.js?v=20261202o';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
@@ -182,6 +182,24 @@ const quotePricing = () => state.settings.quote_pricing || DEFAULT_PRICING;
 
 const quoteForRecord = (record) =>
   quoteFor(record?.services || [], record?.quote_tier || 'standard', quotePricing());
+
+const SERVICE_TYPE_BY_NAME = {
+  'Custom Websites': 'website',
+  'Business Apps': 'mobile_app',
+  'Business Extensions': 'mobile_app',
+  'Custom Systems': 'ai_automation',
+  'Social Media': 'social_media',
+  'SEO & Growth': 'social_media',
+};
+
+const projectServiceType = (project) =>
+  SERVICE_TYPE_BY_NAME[(project?.services || [])[0]] || 'website';
+
+const stageIndexForProgress = (serviceType, progress) => {
+  const count = stageNames(serviceType).length;
+  if (Number(progress) >= 100) return count - 1;
+  return Math.min(count - 1, Math.max(0, Math.floor((Number(progress) || 0) / (100 / count))));
+};
 
 const quoteText = (record) => quoteLabel(record?.services || [], record?.quote_tier || 'standard', quotePricing());
 
@@ -371,6 +389,11 @@ function clientOptions(selected = state.clientId) {
 function projectOptions(clientId, selected = '') {
   const projects = state.projects.filter((project) => !clientId || project.client_id === clientId);
   return `<option value="">No project</option>${projects.map((project) => `<option value="${esc(project.id)}" ${project.id === selected ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}`;
+}
+
+function projectServiceOptions(clientId, selected = '') {
+  const services = state.services.filter((service) => !clientId || service.client_id === clientId);
+  return `<option value="">Create/link automatically</option>${services.map((service) => `<option value="${esc(service.id)}" ${service.id === selected ? 'selected' : ''}>${esc(service.name)} (${esc(t(`services.${service.service_type}`))})</option>`).join('')}`;
 }
 
 function selectedClientName() {
@@ -1154,6 +1177,12 @@ async function loadServices(clientId) {
   state.services = data || [];
 }
 
+async function loadAllServices() {
+  const { data, error } = await db.from('services').select('*').order('created_at', { ascending: true });
+  if (error) throw error;
+  state.services = data || [];
+}
+
 async function loadInvoices(clientId) {
   let query = db.from('invoices').select('*').order('invoice_date', { ascending: false });
   if (clientId) query = query.eq('client_id', clientId);
@@ -1302,7 +1331,7 @@ async function loadView(view) {
   } else if (view === 'leads') {
     await Promise.all([loadLeads(), loadSettings()]);
   } else if (view === 'projects') {
-    await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices('')]);
+    await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices(''), loadAllServices()]);
   } else if (view === 'services') {
     await loadClients();
     await loadServices(state.clientId);
@@ -1615,6 +1644,70 @@ async function deleteLead(id) {
   await loadLeads();
 }
 
+async function syncProjectService(project) {
+  const serviceType = projectServiceType(project);
+  let serviceId = project.service_id || '';
+  if (!serviceId) {
+    const { data: services } = await db.from('services').select('id,name,service_type').eq('client_id', project.client_id);
+    const name = String(project.name || '').toLowerCase();
+    const match =
+      (services || []).find((service) => String(service.name).toLowerCase() === name) ||
+      (services || []).find((service) => name.includes('website') && service.service_type === 'website') ||
+      (services || []).find((service) => name.includes('store') && service.service_type === 'ecommerce') ||
+      (services || []).find((service) => name.includes('social') && service.service_type === 'social_media') ||
+      (services || []).find((service) => service.service_type === serviceType) ||
+      (services || [])[0];
+    serviceId = match?.id || '';
+  }
+
+  const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
+  const status = project.status === 'live' ? 'completed' : project.status === 'paused' ? 'stopped' : 'active';
+  const payload = {
+    progress,
+    status,
+    stage_index: stageIndexForProgress(serviceType, progress),
+    started_at: project.start_date || null,
+    completed_at: project.status === 'live' ? new Date().toISOString().slice(0, 10) : null,
+  };
+
+  if (serviceId) {
+    const { error } = await db.from('services').update(payload).eq('id', serviceId);
+    if (error) throw error;
+  } else {
+    const { data, error } = await db.from('services').insert({
+      client_id: project.client_id,
+      service_type: serviceType,
+      name: project.name,
+      ...payload,
+    }).select('id').single();
+    if (error) throw error;
+    serviceId = data.id;
+  }
+
+  if (project.id && serviceId && project.service_id !== serviceId) {
+    await db.from('projects').update({ service_id: serviceId }).eq('id', project.id);
+  }
+  return serviceId;
+}
+
+async function syncServiceToProject(service) {
+  if (!service?.id) return;
+  const { data: project } = await db.from('projects').select('*').eq('service_id', service.id).maybeSingle();
+  if (!project) return;
+  const status = service.status === 'completed'
+    ? 'live'
+    : service.status === 'stopped'
+      ? 'paused'
+      : project.status === 'live'
+        ? 'in-progress'
+        : project.status;
+  await db.from('projects').update({
+    progress: Number(service.progress) || 0,
+    status,
+    start_date: service.started_at || project.start_date,
+  }).eq('id', project.id);
+}
+
 async function createProject(payload) {
   const { data, error } = await db.from('projects').insert(payload).select('*').single();
   if (error) throw error;
@@ -1622,6 +1715,7 @@ async function createProject(payload) {
   if (count === 1) {
     await db.from('invoices').update({ project_id: data.id }).eq('client_id', payload.client_id).is('project_id', null);
   }
+  await syncProjectService(data);
   await loadProjects();
   return data;
 }
@@ -1629,6 +1723,7 @@ async function createProject(payload) {
 async function updateProject(id, payload) {
   const { data, error } = await db.from('projects').update(payload).eq('id', id).select('*').single();
   if (error) throw error;
+  await syncProjectService(data);
   await loadProjects();
   return data;
 }
@@ -1754,11 +1849,12 @@ async function saveService(form, id) {
     expires_at: form.querySelector('[name="expires_at"]').value || null,
     renewal_type: form.querySelector('[name="renewal_type"]').value,
   };
-  const { error } = await db.from('services').update(payload).eq('id', id);
+  const { data: updated, error } = await db.from('services').update(payload).eq('id', id).select('*').single();
   if (error) {
     toast(error.message, 'error');
     return;
   }
+  await syncServiceToProject(updated);
   toast(t('admin.saved'));
   await loadServices(state.clientId);
   renderShell();
@@ -1793,8 +1889,9 @@ async function markPaid(id) {
 }
 
 async function resumeService(id) {
-  const { error } = await db.from('services').update({ status: 'active' }).eq('id', id);
+  const { data: updated, error } = await db.from('services').update({ status: 'active' }).eq('id', id).select('*').single();
   if (error) { toast(error.message, 'error'); return; }
+  await syncServiceToProject(updated);
   toast(t('admin.serviceResumed'));
   if (state.view === 'expiries') { await loadExpiries(); renderShell(); }
   else { await loadServices(state.clientId); renderShell(); }
@@ -2030,6 +2127,7 @@ function openProjectModal(project = null, presetClient = '') {
         <div class="field"><label>Client *</label><select name="client_id" required>${clientOptions(record.client_id || '')}</select></div>
       </div>
       <div class="field"><label>Services</label>${serviceChecks(record.services || [])}</div>
+      <div class="field"><label>Client portal service</label><select name="service_id">${projectServiceOptions(record.client_id || '', record.service_id || '')}</select><small>Progress and status here update this service on the client dashboard.</small></div>
       <div class="form-row">
         <div class="field"><label>Quote tier</label><select name="quote_tier">${options(['standard', 'minimum'], record.quote_tier)}</select></div>
         <div class="field"><label>Budget (INR)</label><input name="budget" type="number" min="0" step="100" value="${Number(record.budget) || 0}"><small class="muted">Leave 0 to use the quote from Settings.</small></div>
@@ -2046,6 +2144,11 @@ function openProjectModal(project = null, presetClient = '') {
       <div class="admin-item-actions" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">Save project</button></div>
     </form>
   `);
+  const form = overlay.querySelector('form[data-admin-form="save-project"]');
+  form?.querySelector('[name="client_id"]')?.addEventListener('change', (event) => {
+    const serviceSelect = form.querySelector('[name="service_id"]');
+    if (serviceSelect) serviceSelect.innerHTML = projectServiceOptions(event.target.value, '');
+  });
 }
 
 function openClientModal(client) {
@@ -2669,6 +2772,7 @@ async function saveProjectForm(form, id) {
   const budgetInput = Number(form.querySelector('[name="budget"]').value || 0);
   const payload = {
     client_id: form.querySelector('[name="client_id"]').value,
+    service_id: form.querySelector('[name="service_id"]')?.value || null,
     name: form.querySelector('[name="name"]').value.trim(),
     services,
     quote_tier: tier,

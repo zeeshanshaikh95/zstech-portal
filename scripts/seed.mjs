@@ -508,8 +508,8 @@ async function main() {
   ]);
 
   const { data: seededProjects } = await supabase.from('projects').insert([
-    { client_id: glow.id, name: 'Glow storefront', services: ['Custom Websites', 'Social Media'], budget: 28000, quote_tier: 'standard', start_date: day(-30), due_date: day(12), description: 'Store design, product pages and launch content.', status: 'in-progress', progress: 55 },
-    { client_id: blue.id, name: 'Blue Miror website', services: ['Custom Websites'], budget: 20000, quote_tier: 'minimum', start_date: day(-20), due_date: day(-2), description: 'Salon website with booking enquiry form.', status: 'review', progress: 80 },
+    { client_id: glow.id, service_id: glowStore, name: 'Glow storefront', services: ['Custom Websites', 'Social Media'], budget: 28000, quote_tier: 'standard', start_date: day(-30), due_date: day(12), description: 'Store design, product pages and launch content.', status: 'in-progress', progress: 55 },
+    { client_id: blue.id, service_id: blueWebsite, name: 'Blue Miror website', services: ['Custom Websites'], budget: 20000, quote_tier: 'minimum', start_date: day(-20), due_date: day(-2), description: 'Salon website with booking enquiry form.', status: 'in-progress', progress: 30 },
   ]).select('id,client_id');
   for (const project of seededProjects || []) {
     await supabase.from('invoices').update({ project_id: project.id }).eq('client_id', project.client_id).is('project_id', null);
