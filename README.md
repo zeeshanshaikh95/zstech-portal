@@ -1,4 +1,4 @@
-﻿# ZS Tech Client Portal â€” V1
+# ZS Tech Client Portal — V1
 
 Private client portal for ZS Tech at `my.zstech.space`.
 
@@ -11,15 +11,15 @@ Private client portal for ZS Tech at `my.zstech.space`.
 
 ## What is already in this repo
 
-- `supabase/migrations/0001_init.sql` â€” tables, indexes, RLS policies, storage policies, realtime, RPCs
-- `supabase/migrations/0002_admin_tools.sql` â€” leads, projects, social posts, website content, invoice generator fields, business settings and security events
-- `supabase/functions/admin-create-client/index.ts` â€” admin-only Edge Function for creating client logins
-- `supabase/functions/admin-delete-client/index.ts` â€” admin-only Edge Function for deleting a client login and portal data
-- `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` â€” the full admin panel and the local â€œAsk adminâ€ assistant
-- `src/exporters.js` â€” Excel workbook, JSON backup and invoice PDF generator
-- `scripts/build.mjs` â€” builds `dist/` and injects the public Supabase config at deploy time
-- `scripts/seed.mjs` â€” creates the admin and demo accounts plus demo projects, invoices, calendar, chat, feedback, referrals, leads, projects, social posts and website content
-- `.github/workflows/deploy.yml` â€” GitHub Pages deployment
+- `supabase/migrations/0001_init.sql` — tables, indexes, RLS policies, storage policies, realtime, RPCs
+- `supabase/migrations/0002_admin_tools.sql` — leads, projects, social posts, website content, invoice generator fields, business settings and security events
+- `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
+- `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
+- `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
+- `src/exporters.js` — Excel workbook, JSON backup and invoice PDF generator
+- `scripts/build.mjs` — builds `dist/` and injects the public Supabase config at deploy time
+- `scripts/seed.mjs` — creates the admin and demo accounts plus demo projects, invoices, calendar, chat, feedback, referrals, leads, projects, social posts and website content
+- `.github/workflows/deploy.yml` — GitHub Pages deployment
 
 ## Admin panel
 
@@ -31,19 +31,19 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Projects: client, services, budget, quote tier, dates, description, status, progress, filters, overdue highlight
 - Services, calendar, invoices, chat inbox, queries, feedback, referrals and expiries
 - Invoices: line items, discount, 18% GST default, draft/sent/paid/overdue, edit/delete, mark paid, real PDF download and print
-- Social: platform, date, status and â€œOpen Postizâ€
+- Social: platform, date, status and “Open Postiz”
 - Website content: edit services, testimonials and FAQs, hide/show, export JSON
 - Exports: one Excel workbook with Clients, Invoices, Invoice Items and Summary; JSON backup and restore
 - Security: device name, session expiry, login events, failed attempts on this device, sign out other devices and 2FA guidance
 - Settings: business, GSTIN, invoice prefix/number, tax, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary and UPI QR
-- â€œAsk adminâ€ bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
+- “Ask admin” bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
 
 ## 1. Create the Supabase project
 
 1. Go to <https://supabase.com/dashboard> and create a free project.
 2. Pick a region close to India (Mumbai/Singapore).
 3. Save the database password somewhere safe.
-4. Open **Project Settings â†’ API** and copy:
+4. Open **Project Settings → API** and copy:
    - Project URL
    - `anon public` key
    - `service_role` key (keep this secret)
@@ -136,12 +136,12 @@ Then set the custom domain to `my.zstech.space` in GitHub Pages and enable **Enf
 Invoices and the UPI QR image are stored on Cloudinary. The portal only stores the public URL.
 
 1. Create a free account at <https://cloudinary.com>.
-2. Open **Settings â†’ Upload â†’ Upload presets â†’ Add upload preset**.
+2. Open **Settings → Upload → Upload presets → Add upload preset**.
 3. Name it `zstech_portal`.
 4. Set **Signing mode** to **Unsigned**.
 5. Optional: set a folder such as `zstech-portal`, and restrict allowed formats to images and PDFs.
 6. Save the preset.
-7. In the portal admin â†’ **Settings**, enter:
+7. In the portal admin → **Settings**, enter:
    - Cloudinary cloud name (from the Cloudinary dashboard)
    - Unsigned upload preset (`zstech_portal`)
    - WhatsApp number
@@ -163,7 +163,7 @@ The admin **Website content** screen stores services, testimonials and FAQs in S
 - Clients cannot read other clients' services, invoices, calendar, chat, files, feedback or referrals.
 - Clients never see draft invoices; drafts are filtered by RLS.
 - The help bot reads only `src/public-knowledge.json` (public pages/FAQ) and never queries Supabase private tables.
-- The admin â€œAsk adminâ€ bot is local rules only. It never calls an AI service and never reads client portal data.
+- The admin “Ask admin” bot is local rules only. It never calls an AI service and never reads client portal data.
 - The service role key is used only by the seed script and the two admin Edge Functions.
 - `.env.local` is ignored by git.
 
@@ -172,4 +172,3 @@ The admin **Website content** screen stores services, testimonials and FAQs in S
 - Document signing
 - Card payments / Stripe
 - Welcome video
-

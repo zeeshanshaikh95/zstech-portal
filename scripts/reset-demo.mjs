@@ -1,4 +1,4 @@
-﻿import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 
@@ -81,4 +81,3 @@ for (const email of demoEmails) {
 }
 
 console.log('Done. Both demo clients will be asked to create a new password on first login.');
-

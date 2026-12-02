@@ -57,7 +57,7 @@ const demoInvoiceUrl = env.DEMO_INVOICE_URL || '/assets/demo-invoice.png';
 const demoQrUrl = env.DEMO_QR_URL || '/assets/demo-upi-qr.png';
 
 function log(message) {
-  console.log(`â€¢ ${message}`);
+  console.log(`• ${message}`);
 }
 
 async function listUsers() {
@@ -352,7 +352,7 @@ async function main() {
     contact_name: 'Ritika',
     deal_value: 0,
     status: 'joined',
-    notes: 'Joined from Glowâ€™s referral link.',
+    notes: 'Joined from Glow’s referral link.',
   });
   await addReferral(glow.id, {
     business_name: 'Mira Beauty',
@@ -438,14 +438,14 @@ async function main() {
 
   await addChat(blue.id, admin.user.id, [
     { from: 'admin', body: 'Welcome to ZS Tech, Blue Miror. This is your private chat with your manager.' },
-    { from: 'client', body: 'Can we change the home page photo? I donâ€™t like the current one.', readByAdmin: false },
+    { from: 'client', body: 'Can we change the home page photo? I don’t like the current one.', readByAdmin: false },
   ]);
 
   await supabase.from('queries').insert({
     client_id: blue.id,
     service_id: blueWebsite,
     subject: 'Change the home page photo',
-    body: 'I donâ€™t like the current photo. Can we use the salon shelf photo instead?',
+    body: 'I don’t like the current photo. Can we use the salon shelf photo instead?',
     status: 'open',
   });
 
@@ -541,5 +541,4 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
-
 
