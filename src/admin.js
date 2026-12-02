@@ -1,6 +1,6 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js';
-import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js';
-import { initChatbot } from './admin-chatbot.js';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202i';
+import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202i';
+import { initChatbot } from './admin-chatbot.js?v=20261202i';
 import {
   downloadBlob,
   downloadInvoicePdf,
@@ -9,7 +9,7 @@ import {
   invoiceTotals,
   inrValue,
   printInvoicePdf,
-} from './exporters.js';
+} from './exporters.js?v=20261202i';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);

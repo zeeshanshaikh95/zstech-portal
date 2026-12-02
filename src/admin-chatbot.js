@@ -1,7 +1,7 @@
 // Floating "Ask admin" assistant for the ZS Tech admin panel.
 // Rules-based, confirmation-first, with undo. It never touches the client portal.
 
-import { HELP_TEXT, parseCommand } from './admin-assistant.js';
+import { HELP_TEXT, parseCommand } from './admin-assistant.js?v=20261202i';
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));

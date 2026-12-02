@@ -1,7 +1,7 @@
 // Local rules-based assistant for the ZS Tech admin. No AI, no network calls,
 // no client portal data. It only proposes actions; the admin must confirm.
 
-import { invoiceTotals, inrValue } from './exporters.js';
+import { invoiceTotals, inrValue } from './exporters.js?v=20261202i';
 
 export const SERVICE_OPTIONS = [
   'Custom Websites',
