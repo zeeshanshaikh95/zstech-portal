@@ -250,11 +250,14 @@ function topActions() {
 function floatingActions() {
   return `
     <div class="floating-actions">
+      <button type="button" class="fab chat" data-action="nav" data-view="chat" aria-label="Chat with your manager" title="Chat with your manager">
+        ${icon('telegram')}
+      </button>
       <a class="fab whatsapp" href="${esc(whatsappLink())}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('common.whatsapp'))}" title="${esc(t('common.whatsapp'))}">
         ${icon('whatsapp')}
       </a>
       <button type="button" class="fab help" data-action="help" aria-label="${esc(t('common.help'))}" title="${esc(t('common.help'))}">
-        ${icon('help')}
+        <span class="fab-emoji" aria-hidden="true">🤖</span>
       </button>
     </div>
   `;

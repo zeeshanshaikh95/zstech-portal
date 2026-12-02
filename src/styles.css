@@ -2944,3 +2944,14 @@ html[data-theme="light"] .btn-outline {
 .tutorial-carousel { cursor: grab; }
 .tutorial-carousel.is-dragging { cursor: grabbing; scroll-behavior: auto; }
 .tutorial-carousel.is-dragging video { pointer-events: none; }
+
+.fab.chat {
+  border-color: rgba(34, 158, 217, 0.45);
+  background: #229ed9;
+  color: #fff;
+}
+
+.fab-emoji {
+  font-size: 24px;
+  line-height: 1;
+}
