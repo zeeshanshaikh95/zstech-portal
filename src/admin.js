@@ -882,7 +882,7 @@ function renderCalendarAdmin() {
           <h2 style="margin:0">${esc(MONTHS[month - 1])} ${year}</h2>
           <div style="display:flex;gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="publish-month">${esc(t('admin.publish'))}</button><button type="button" class="btn btn-primary btn-sm" data-action="add-post">${icon('plus')} ${esc(t('admin.addCalendar'))}</button></div>
         </div>
-        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${esc(post.status)}${post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
+        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${esc(post.status)}${post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
       </section>
       <section class="admin-section">
         <h2>${esc(t('admin.addReport'))}</h2>
@@ -1337,6 +1337,7 @@ async function loadView(view) {
     await loadServices(state.clientId);
   } else if (view === 'calendar') {
     await loadClients();
+    await loadSettings();
     await loadCalendar(state.clientId);
   } else if (view === 'invoices') {
     await Promise.all([loadClients(), loadInvoices(''), loadSettings()]);
@@ -1910,13 +1911,23 @@ async function ensureCalendarMonth() {
 async function savePost(form, id = '') {
   const monthRow = await ensureCalendarMonth();
   if (!monthRow) { toast(t('admin.selectClientFirst'), 'error'); return; }
+  let imageUrl = form.querySelector('[name="image_url"]').value.trim() || null;
+  const file = form.querySelector('[name="image_file"]')?.files?.[0];
+  if (file) {
+    try {
+      imageUrl = await uploadToCloudinary(file);
+    } catch (error) {
+      toast(error.message, 'error');
+      return;
+    }
+  }
   const payload = {
     calendar_id: monthRow.id,
     client_id: state.clientId,
     day: Number(form.querySelector('[name="day"]').value || 1),
     title: form.querySelector('[name="title"]').value.trim(),
     caption: form.querySelector('[name="caption"]').value.trim() || null,
-    image_url: form.querySelector('[name="image_url"]').value.trim() || null,
+    image_url: imageUrl,
   };
   const error = id
     ? (await db.from('calendar_posts').update(payload).eq('id', id)).error
@@ -1924,6 +1935,13 @@ async function savePost(form, id = '') {
   if (error) { toast(error.message, 'error'); return; }
   closeModal();
   toast(t('admin.saved'));
+  await loadCalendar(state.clientId);
+  renderShell();
+}
+
+async function deleteCalendarPost(id) {
+  const { error } = await db.from('calendar_posts').delete().eq('id', id);
+  if (error) throw error;
   await loadCalendar(state.clientId);
   renderShell();
 }
@@ -2457,8 +2475,17 @@ function openPostModal(post = null) {
     <form class="admin-form" data-admin-form="save-post" data-id="${post ? esc(post.id) : ''}">
       <div class="form-row"><div class="field"><label>${esc(t('admin.day'))}</label><input name="day" type="number" min="1" max="31" value="${p.day}" required></div><div class="field"><label>${esc(t('admin.titleField'))}</label><input name="title" value="${esc(p.title || '')}" required></div></div>
       <div class="field"><label>${esc(t('admin.caption'))}</label><textarea name="caption">${esc(p.caption || '')}</textarea></div>
-      <div class="field"><label>${esc(t('admin.imageUrl'))}</label><input name="image_url" value="${esc(p.image_url || '')}" placeholder="https://..."></div>
-      <button type="submit" class="btn btn-primary">${esc(t('common.save'))}</button>
+      <input type="hidden" name="image_url" value="${esc(p.image_url || '')}">
+      <div class="field">
+        <label>Post image</label>
+        <input name="image_file" type="file" accept="image/*">
+        <small>Pick an image from your computer. It uploads to Cloudinary automatically.</small>
+      </div>
+      ${p.image_url ? `<div class="field"><label>Current image</label><div class="qr-box" style="max-width:240px"><img src="${esc(p.image_url)}" alt="Calendar post image"></div></div>` : ''}
+      <div class="admin-item-actions" style="justify-content:flex-end">
+        ${post ? `<button type="button" class="btn btn-ghost danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button>` : ''}
+        <button type="submit" class="btn btn-primary">${esc(t('common.save'))}</button>
+      </div>
     </form>
   `);
 }
@@ -2729,6 +2756,20 @@ function handleClick(event) {
   if (action === 'resume-service') { resumeService(actionEl.dataset.id); return; }
   if (action === 'add-post') { openPostModal(); return; }
   if (action === 'edit-post') { const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id); if (post) openPostModal(post); return; }
+  if (action === 'delete-post') {
+    const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id);
+    if (!post) return;
+    askConfirm('Delete calendar post?', `Delete day ${post.day} — "${post.title}"? This cannot be undone.`, async () => {
+      try {
+        closeModal();
+        await deleteCalendarPost(post.id);
+        toast('Calendar post deleted');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    }, true);
+    return;
+  }
   if (action === 'publish-month') { publishMonth(); return; }
   if (action === 'close-query') { markQuery(actionEl.dataset.id); return; }
   if (action === 'referral-status') { setReferralStatus(actionEl.dataset.id, actionEl.dataset.status); return; }
