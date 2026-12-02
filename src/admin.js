@@ -2066,6 +2066,16 @@ function openInvoiceModal(invoice = null, presetClient = '') {
         <div class="field"><label>Status</label><select name="status">${options(['draft', 'sent', 'paid', 'overdue'], record.status)}</select></div>
         <div class="field"><label>Notes</label><input name="notes" value="${esc(record.notes || '')}"></div>
       </div>
+      <div class="field">
+        <label>Attach an existing invoice (PDF or image)</label>
+        <input name="invoice_file" type="file" accept="image/*,.pdf">
+        <small>Upload an invoice you already made. It is linked to the client selected above and only that client can see it in their portal.</small>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>Or paste the file URL</label><input name="cloudinary_url" value="${esc(record.cloudinary_url || '')}" placeholder="https://res.cloudinary.com/..."></div>
+        <div class="field"><label>Amount (INR) when there are no line items</label><input name="amount" type="number" min="0" step="1" value="${Number(record.amount) || (invoice ? invoiceTotal(record) : 0)}"></div>
+      </div>
+      ${record.cloudinary_url ? `<p class="small muted">Current file: <a class="textlink" href="${esc(record.cloudinary_url)}" target="_blank" rel="noopener noreferrer">open invoice file</a></p>` : ''}
       <div class="field"><label>Line items</label>
         <div class="invoice-items" data-invoice-items>
           ${(record.items || []).map(invoiceItemRow).join('')}
@@ -2077,16 +2087,6 @@ function openInvoiceModal(invoice = null, presetClient = '') {
         <div class="field"><label>GST %</label><input name="tax_rate" type="number" min="0" max="100" step="0.5" value="${Number(record.tax_rate) || 18}"></div>
       </div>
       <div class="invoice-total-strip" data-invoice-total></div>
-      <div class="field">
-        <label>Attach an existing invoice (PDF or image)</label>
-        <input name="invoice_file" type="file" accept="image/*,.pdf">
-        <small>Upload an invoice you already made. It stays attached and clients see this file in their portal.</small>
-      </div>
-      <div class="form-row">
-        <div class="field"><label>Or paste the file URL</label><input name="cloudinary_url" value="${esc(record.cloudinary_url || '')}" placeholder="https://res.cloudinary.com/..."></div>
-        <div class="field"><label>Amount (INR) when there are no line items</label><input name="amount" type="number" min="0" step="1" value="${Number(record.amount) || (invoice ? invoiceTotal(record) : 0)}"></div>
-      </div>
-      ${record.cloudinary_url ? `<p class="small muted">Current file: <a class="textlink" href="${esc(record.cloudinary_url)}" target="_blank" rel="noopener noreferrer">open invoice file</a></p>` : ''}
       <div class="admin-item-actions" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">${invoice ? 'Save invoice' : 'Create draft'}</button></div>
     </form>
   `);
