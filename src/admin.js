@@ -832,6 +832,7 @@ function renderServiceEditor(service) {
       <div class="admin-item-actions">
         <button type="submit" class="btn btn-primary btn-sm">${esc(t('admin.saveChanges'))}</button>
         ${service.status === 'stopped' ? `<button type="button" class="btn btn-outline btn-sm" data-action="resume-service" data-id="${esc(service.id)}">${esc(t('admin.resume'))}</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-service" data-id="${esc(service.id)}">Delete</button>
       </div>
     </form>
   `;
@@ -2513,6 +2514,22 @@ function handleClick(event) {
     return;
   }
 
+  if (action === 'delete-service') {
+    const service = state.services.find((item) => item.id === actionEl.dataset.id);
+    if (!service) return;
+    askConfirm('Delete service?', `Remove "${service.name}" from the client portal? Invoices linked to it stay, but the service and its progress disappear.`, async () => {
+      try {
+        const { error } = await db.from('services').delete().eq('id', service.id);
+        if (error) throw error;
+        toast('Service deleted');
+        await loadServices(state.clientId);
+        navigate('services');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    }, true);
+    return;
+  }
   if (action === 'mark-paid') { markPaid(actionEl.dataset.id); return; }
   if (action === 'resume-service') { resumeService(actionEl.dataset.id); return; }
   if (action === 'add-post') { openPostModal(); return; }
