@@ -72,7 +72,7 @@ const state = {
     clients: { search: '' },
     leads: { search: '', status: 'all' },
     projects: { search: '', status: 'all', client: 'all' },
-    invoices: { search: '', status: 'all', client: 'all' },
+    invoices: { search: '', status: 'all', client: 'all', project: 'all' },
     social: { search: '', platform: 'all', status: 'all' },
   },
   settings: {
@@ -368,6 +368,11 @@ function clientOptions(selected = state.clientId) {
   return `<option value="">${esc(t('admin.selectClient'))}</option>${state.clients.map((client) => `<option value="${esc(client.id)}" ${client.id === selected ? 'selected' : ''}>${esc(client.business_name || client.full_name || client.email)}</option>`).join('')}`;
 }
 
+function projectOptions(clientId, selected = '') {
+  const projects = state.projects.filter((project) => !clientId || project.client_id === clientId);
+  return `<option value="">No project</option>${projects.map((project) => `<option value="${esc(project.id)}" ${project.id === selected ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}`;
+}
+
 function selectedClientName() {
   const client = state.clients.find((item) => item.id === state.clientId);
   return client?.business_name || client?.full_name || '';
@@ -631,7 +636,10 @@ function renderProjects() {
       ${projects.length ? `<div class="admin-list" style="margin-top:14px">${projects.map((project) => {
         const client = state.clients.find((item) => item.id === project.client_id);
         const left = daysLeft(project.due_date);
-        return `<div class="admin-item ${left !== null && left < 0 && project.status !== 'live' ? 'overdue-row' : ''}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || 'No client')} · ${esc((project.services || []).join(' + '))} · ${esc(label(project.status))} · due ${esc(shortDate(project.due_date) || '—')}</small><div class="progress" style="margin-top:8px;max-width:260px"><span style="width:${Number(project.progress) || 0}%"></span></div></div><div class="admin-item-actions"><span class="chip ${left !== null && left < 0 && project.status !== 'live' ? 'chip-red' : ''}">${esc(moneyValue(project.budget))} · ${Number(project.progress) || 0}%</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-project" data-id="${esc(project.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-project" data-id="${esc(project.id)}">Delete</button></div></div>`;
+        const projectInvoices = state.invoices.filter((invoice) => invoice.project_id === project.id);
+        const billed = projectInvoices.reduce((sum, invoice) => sum + invoiceTotal(invoice), 0);
+        const due = projectInvoices.filter((invoice) => ['sent', 'overdue'].includes(invoice.status)).reduce((sum, invoice) => sum + invoiceTotal(invoice), 0);
+        return `<div class="admin-item ${left !== null && left < 0 && project.status !== 'live' ? 'overdue-row' : ''}"><div class="admin-item-main"><strong>${esc(project.name)}</strong><small>${esc(client?.business_name || 'No client')} · ${esc((project.services || []).join(' + '))} · ${esc(label(project.status))} · due ${esc(shortDate(project.due_date) || '—')}</small><small class="project-invoice-line">${projectInvoices.length} invoice${projectInvoices.length === 1 ? '' : 's'} · ${esc(moneyValue(billed))} billed${due ? ` · ${esc(moneyValue(due))} due` : ''}</small><div class="progress" style="margin-top:8px;max-width:260px"><span style="width:${Number(project.progress) || 0}%"></span></div></div><div class="admin-item-actions"><span class="chip ${left !== null && left < 0 && project.status !== 'live' ? 'chip-red' : ''}">${esc(moneyValue(project.budget))} · ${Number(project.progress) || 0}%</span><button type="button" class="btn btn-ghost btn-sm" data-action="project-invoices" data-id="${esc(project.id)}">Invoices (${projectInvoices.length})</button><button type="button" class="btn btn-outline btn-sm" data-action="new-invoice" data-client="${esc(project.client_id)}" data-project="${esc(project.id)}">+ Invoice</button><button type="button" class="btn btn-outline btn-sm" data-action="edit-project" data-id="${esc(project.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-project" data-id="${esc(project.id)}">Delete</button></div></div>`;
       }).join('')}</div>` : `<div class="empty" style="margin-top:14px">No projects match this filter.</div>`}
     </section>
   `;
@@ -863,11 +871,12 @@ function renderCalendarAdmin() {
 }
 
 function filteredInvoices() {
-  const { search, status, client } = state.filters.invoices;
+  const { search, status, client, project } = state.filters.invoices;
   const term = search.trim().toLowerCase();
   return state.invoices.filter((invoice) => {
     if (status !== 'all' && invoice.status !== status) return false;
     if (client !== 'all' && invoice.client_id !== client) return false;
+    if (project !== 'all' && invoice.project_id !== project) return false;
     const owner = state.clients.find((item) => item.id === invoice.client_id);
     return !term || [invoice.invoice_number, owner?.business_name, owner?.full_name].join(' ').toLowerCase().includes(term);
   });
@@ -900,11 +909,12 @@ function renderInvoicesAdmin() {
         <input type="search" placeholder="Search invoice or client" value="${esc(state.filters.invoices.search)}" data-admin-filter="invoices.search">
         <select data-admin-filter="invoices.status"><option value="all">All statuses</option>${options(['draft', 'sent', 'paid', 'overdue'], state.filters.invoices.status)}</select>
         <select data-admin-filter="invoices.client"><option value="all">All clients</option>${state.clients.map((client) => `<option value="${esc(client.id)}" ${state.filters.invoices.client === client.id ? 'selected' : ''}>${esc(client.business_name || client.full_name)}</option>`).join('')}</select>
+        <select data-admin-filter="invoices.project"><option value="all">All projects</option>${state.projects.map((project) => `<option value="${esc(project.id)}" ${state.filters.invoices.project === project.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}</select>
       </div>
       ${invoices.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Invoice</th><th>Client</th><th>Issued</th><th>Due</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${invoices.map((invoice) => {
         const client = state.clients.find((item) => item.id === invoice.client_id);
         const overdue = invoice.status !== 'paid' && invoice.due_date && invoice.due_date < new Date().toISOString().slice(0, 10);
-        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || '—')}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || '—')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}${invoice.payment_stage && invoice.payment_stage !== 'unpaid' ? `<br><span class="chip ${paymentStageChip(invoice.payment_stage)}">${esc(paymentStageLabel(invoice.payment_stage))}</span>` : ''}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">${hasInvoiceFile(invoice) ? 'File' : 'PDF'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
+        return `<tr class="${overdue ? 'overdue-row' : ''}"><td><strong>${esc(invoice.invoice_number)}</strong>${Array.isArray(invoice.items) && invoice.items.length ? `<br><small>${invoice.items.length} line item${invoice.items.length === 1 ? '' : 's'}</small>` : ''}</td><td>${esc(client?.business_name || client?.full_name || '—')}${invoice.project_id ? `<br><small>${esc(state.projects.find((project) => project.id === invoice.project_id)?.name || '')}</small>` : ''}</td><td>${esc(shortDate(invoice.invoice_date))}</td><td>${esc(shortDate(invoice.due_date) || '—')}</td><td>${esc(moneyValue(invoiceTotal(invoice)))}</td><td>${invoiceStatusChip(invoice)}${invoice.payment_stage && invoice.payment_stage !== 'unpaid' ? `<br><span class="chip ${paymentStageChip(invoice.payment_stage)}">${esc(paymentStageLabel(invoice.payment_stage))}</span>` : ''}</td><td><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-invoice" data-id="${esc(invoice.id)}">Edit</button>${invoice.status !== 'paid' ? `<button type="button" class="btn btn-primary btn-sm" data-action="mark-paid" data-id="${esc(invoice.id)}">Mark paid</button>` : ''}<button type="button" class="icon-btn" data-action="upload-invoice-file" data-id="${esc(invoice.id)}" title="Upload invoice file" aria-label="Upload invoice file">${icon('upload')}</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-pdf" data-id="${esc(invoice.id)}">${hasInvoiceFile(invoice) ? 'File' : 'PDF'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="invoice-print" data-id="${esc(invoice.id)}">Print</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-invoice" data-id="${esc(invoice.id)}">Delete</button></div></td></tr>`;
       }).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No invoices match this filter.</div>`}
     </section>
 
@@ -1285,7 +1295,7 @@ async function loadView(view) {
   } else if (view === 'leads') {
     await Promise.all([loadLeads(), loadSettings()]);
   } else if (view === 'projects') {
-    await Promise.all([loadProjects(), loadClients(), loadSettings()]);
+    await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices('')]);
   } else if (view === 'services') {
     await loadClients();
     await loadServices(state.clientId);
@@ -1566,6 +1576,10 @@ async function deleteLead(id) {
 async function createProject(payload) {
   const { data, error } = await db.from('projects').insert(payload).select('*').single();
   if (error) throw error;
+  const { count } = await db.from('projects').select('id', { count: 'exact', head: true }).eq('client_id', payload.client_id);
+  if (count === 1) {
+    await db.from('invoices').update({ project_id: data.id }).eq('client_id', payload.client_id).is('project_id', null);
+  }
   await loadProjects();
   return data;
 }
@@ -2071,9 +2085,10 @@ function updateInvoicePreview(form) {
   target.innerHTML = `Invoice total <strong>${esc(moneyValue(subtotal))}</strong>`;
 }
 
-function openInvoiceModal(invoice = null, presetClient = '') {
+function openInvoiceModal(invoice = null, presetClient = '', presetProject = '') {
   const record = invoice || {
     client_id: presetClient || state.clientId || '',
+    project_id: presetProject || '',
     invoice_number: invoiceNumber(),
     invoice_date: new Date().toISOString().slice(0, 10),
     due_date: '',
@@ -2090,6 +2105,7 @@ function openInvoiceModal(invoice = null, presetClient = '') {
         <div class="field"><label>Client *</label><select name="client_id" required>${clientOptions(record.client_id || '')}</select></div>
         <div class="field"><label>Invoice number *</label><input name="invoice_number" value="${esc(record.invoice_number || invoiceNumber())}" required></div>
       </div>
+      <div class="field"><label>Project (optional)</label><select name="project_id" data-invoice-project>${projectOptions(record.client_id || '', record.project_id || '')}</select><small>Links this invoice to a project so it appears in the Projects screen.</small></div>
       <div class="form-row">
         <div class="field"><label>Issue date</label><input name="invoice_date" type="date" value="${esc(record.invoice_date || '')}"></div>
         <div class="field"><label>Due date</label><input name="due_date" type="date" value="${esc(record.due_date || '')}"></div>
@@ -2122,6 +2138,10 @@ function openInvoiceModal(invoice = null, presetClient = '') {
   if (form) {
     updateInvoicePreview(form);
     form.addEventListener('input', () => updateInvoicePreview(form));
+    form.querySelector('[name="client_id"]')?.addEventListener('change', (event) => {
+      const projectSelect = form.querySelector('[name="project_id"]');
+      if (projectSelect) projectSelect.innerHTML = projectOptions(event.target.value, '');
+    });
   }
 }
 
@@ -2285,7 +2305,14 @@ function handleClick(event) {
   event.preventDefault();
   const action = actionEl.dataset.action;
 
-  if (action === 'nav') { navigate(actionEl.dataset.view); return; }
+  if (action === 'nav') {
+    if (actionEl.dataset.view === 'invoices') {
+      state.filters.invoices.project = 'all';
+      state.filters.invoices.client = 'all';
+    }
+    navigate(actionEl.dataset.view);
+    return;
+  }
   if (action === 'logout') {
     recordLoginEvent('signout').finally(() => db.auth.signOut());
     return;
@@ -2388,7 +2415,44 @@ function handleClick(event) {
   }
   if (action === 'export-content') { exportContent(); return; }
 
-  if (action === 'new-invoice') { openInvoiceModal(null, actionEl.dataset.client || ''); return; }
+  if (action === 'new-invoice') { openInvoiceModal(null, actionEl.dataset.client || '', actionEl.dataset.project || ''); return; }
+  if (action === 'project-invoices') {
+    const project = state.projects.find((item) => item.id === actionEl.dataset.id);
+    if (!project) return;
+    state.filters.invoices.client = project.client_id;
+    state.filters.invoices.project = project.id;
+    state.filters.invoices.status = 'all';
+    navigate('invoices');
+    return;
+  }
+  if (action === 'upload-invoice-file') {
+    const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id);
+    if (!invoice) return;
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'image/*,.pdf';
+    picker.addEventListener('change', async () => {
+      const file = picker.files?.[0];
+      if (!file) return;
+      try {
+        const uploaded = await uploadInvoiceFile(file, invoice.client_id);
+        const { error } = await db.from('invoices').update({
+          storage_path: uploaded.path,
+          file_name: uploaded.name,
+          file_type: file.type === 'application/pdf' ? 'pdf' : 'image',
+          cloudinary_url: null,
+        }).eq('id', invoice.id);
+        if (error) throw error;
+        toast('Invoice file uploaded');
+        await loadInvoices('');
+        renderShell();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+    picker.click();
+    return;
+  }
   if (action === 'edit-invoice') { const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id); if (invoice) openInvoiceModal(invoice); return; }
   if (action === 'delete-invoice') {
     const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id);
@@ -2627,6 +2691,7 @@ async function saveInvoiceForm(form, id) {
 
   const payload = {
     client_id: clientId,
+    project_id: form.querySelector('[name="project_id"]')?.value || null,
     invoice_number: form.querySelector('[name="invoice_number"]').value.trim(),
     invoice_date: form.querySelector('[name="invoice_date"]').value || new Date().toISOString().slice(0, 10),
     due_date: form.querySelector('[name="due_date"]').value || null,

@@ -506,10 +506,13 @@ async function main() {
     { company: 'UV Interiors', contact_name: 'Karan', phone: '9000000012', email: 'karan@uv.in', services: ['Business Apps', 'Custom Systems'], source: 'Website', status: 'proposal', follow_up: day(10), quote_tier: 'standard', budget: 0, notes: 'Needs a quotation app. Custom quote.' },
   ]);
 
-  await supabase.from('projects').insert([
+  const { data: seededProjects } = await supabase.from('projects').insert([
     { client_id: glow.id, name: 'Glow storefront', services: ['Custom Websites', 'Social Media'], budget: 28000, quote_tier: 'standard', start_date: day(-30), due_date: day(12), description: 'Store design, product pages and launch content.', status: 'in-progress', progress: 55 },
     { client_id: blue.id, name: 'Blue Miror website', services: ['Custom Websites'], budget: 20000, quote_tier: 'minimum', start_date: day(-20), due_date: day(-2), description: 'Salon website with booking enquiry form.', status: 'review', progress: 80 },
-  ]);
+  ]).select('id,client_id');
+  for (const project of seededProjects || []) {
+    await supabase.from('invoices').update({ project_id: project.id }).eq('client_id', project.client_id).is('project_id', null);
+  }
 
   await supabase.from('social_posts').insert([
     { title: 'Glow new season reel', platform: 'Instagram', post_date: day(2), status: 'scheduled', notes: 'Product close-ups and a soft voiceover.' },

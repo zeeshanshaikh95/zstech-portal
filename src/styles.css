@@ -2677,3 +2677,8 @@ html[data-theme="light"] .btn-outline {
 
 .admin-chat-panel[hidden],
 .admin-chat-fab[hidden] { display: none !important; }
+
+.project-invoice-line { color: var(--accent-text) !important; margin-top: 4px !important; }
+
+.admin-table .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.admin-table .icon-btn .icon { width: 14px; height: 14px; }

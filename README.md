@@ -14,6 +14,7 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - `supabase/migrations/0001_init.sql` — tables, indexes, RLS policies, storage policies, realtime, RPCs
 - `supabase/migrations/0002_admin_tools.sql` - leads, projects, social posts, website content, invoice generator fields, business settings and security events
 - `supabase/migrations/0003_invoice_files.sql` - private invoice storage bucket, uploaded file paths and 50%/100% payment stage
+- `supabase/migrations/0004_invoice_projects.sql` - links invoices to projects so each project shows its invoices
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
@@ -31,7 +32,8 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Leads: add/edit/delete, services, source, status, follow-up date, notes, quote tier, WhatsApp link
 - Projects: client, services, budget, quote tier, dates, description, status, progress, filters, overdue highlight
 - Services, calendar, invoices, chat inbox, queries, feedback, referrals and expiries
-- Invoices: upload a PDF/image from your computer or build one from line items; 50% advance, 50% final or 100% paid; draft/sent/paid/overdue; edit/delete, mark paid, PDF download and print
+- Invoices: upload a PDF/image from your computer or build one from line items; 50% advance, 50% final or 100% paid; draft/sent/paid/overdue; edit/delete, mark paid, PDF download and print; each invoice row has a quick upload icon
+- Projects show the invoices linked to that project, with billed and due totals; invoices can be linked to a project from the invoice form
 - Social: platform, date, status and “Open Postiz”
 - Website content: edit services, testimonials and FAQs, hide/show, export JSON
 - Exports: one Excel workbook with Clients, Invoices, Invoice Items and Summary; JSON backup and restore
