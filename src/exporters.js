@@ -254,9 +254,11 @@ export function buildInvoicePdf(invoice, client, settings = {}) {
     settings.account_name ? `Account name: ${settings.account_name}` : '',
     settings.account_number ? `Account number: ${settings.account_number}` : '',
     settings.ifsc ? `IFSC: ${settings.ifsc}` : '',
+    settings.upi_id ? `UPI: ${settings.upi_id}` : '',
   ].filter(Boolean);
-  bank.forEach((value, index) => commands.push(text(52, y - 36 - index * 13, value, 8.5)));
-  if (settings.terms) commands.push(text(52, y - 93, truncate(settings.terms, 120), 7.8, false, '0.4 0.45 0.52'));
+  const bankTop = y - 36;
+  bank.forEach((value, index) => commands.push(text(52, bankTop - index * 13, value, 8.5)));
+  if (settings.terms) commands.push(text(52, bankTop - Math.max(bank.length, 1) * 13 - 6, truncate(settings.terms, 120), 7.8, false, '0.4 0.45 0.52'));
 
   commands.push(text(42, 58, 'Thank you for working with ZS Tech.', 8.5, true, '0.04 0.06 0.15'));
   commands.push(text(42, 44, 'This is a computer-generated invoice. GST is charged at the rate shown above.', 7.5, false, '0.5 0.55 0.62'));

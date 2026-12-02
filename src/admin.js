@@ -205,6 +205,7 @@ const ownerSettings = () => ({
   account_name: state.settings.account_name,
   account_number: state.settings.account_number,
   ifsc: state.settings.ifsc,
+  upi_id: state.settings.upi_id,
   terms: state.settings.terms,
 });
 
