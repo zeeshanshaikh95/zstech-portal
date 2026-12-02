@@ -648,7 +648,7 @@ function renderInvoiceDetail() {
   const file = fileUrl
     ? isPdf
       ? `<iframe src="${esc(fileUrl)}" title="${esc(t('invoices.viewFile'))}"></iframe>`
-      : `<img src="${esc(fileUrl)}" alt="${esc(t('invoices.viewFile'))}" loading="lazy">`
+      : `<img src="${esc(fileUrl)}" alt="${esc(t('invoices.viewFile'))}">`
     : lines
       ? ''
       : `<div class="empty" style="border:0">${esc(t('invoices.fileMissing'))}</div>`;
