@@ -130,6 +130,31 @@ async function withInvoiceFiles(invoices) {
   return invoices;
 }
 
+async function downloadInvoiceFile(invoice) {
+  const url = invoice?.signed_url || invoice?.cloudinary_url || '';
+  if (!url) {
+    toast(t('invoices.fileMissing'), 'error');
+    return;
+  }
+  const filename = invoice.file_name || `${invoice.invoice_number || 'invoice'}`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Download failed');
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+  } catch {
+    window.open(url, '_blank', 'noopener');
+    toast('Opened the invoice instead of downloading. Use your browser save option.');
+  }
+}
+
 const stageNames = (type) => {
   const translated = list(`services.stages.${type}`);
   return Array.isArray(translated) && translated.length ? translated : STAGES[type] || STAGES.website;
@@ -655,6 +680,11 @@ function renderInvoiceDetail() {
   const qr = state.settings.upi_qr_url
     ? `<div class="qr-box"><img src="${esc(state.settings.upi_qr_url)}" alt="UPI QR code"></div>`
     : `<div class="empty">${esc(t('invoices.noQr'))}</div>`;
+  const dueAmount = Number(invoice.due_amount) || 0;
+  const upiId = state.settings.upi_id || '';
+  const upiLink = upiId && dueAmount > 0
+    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('ZS Tech')}&am=${encodeURIComponent(dueAmount)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice.invoice_number}`)}`
+    : '';
 
   return `
     <button type="button" class="textlink" style="margin-bottom:14px" data-action="back">${icon('arrow')} ${esc(t('common.back'))}</button>
@@ -667,20 +697,20 @@ function renderInvoiceDetail() {
       <div>
         ${lines}
         ${file ? `<div class="invoice-frame" style="margin-top:${lines ? '12px' : '0'}">${file}</div>` : ''}
-        ${fileUrl ? `<a class="btn btn-outline" style="margin-top:12px" href="${esc(fileUrl)}" download target="_blank" rel="noopener noreferrer">${icon('download')} ${esc(t('invoices.download'))}</a>` : ''}
+        ${fileUrl ? `<button type="button" class="btn btn-outline" style="margin-top:12px" data-action="download-invoice" data-id="${esc(invoice.id)}">${icon('download')} ${esc(t('invoices.download'))}</button>` : ''}
       </div>
       <aside class="pay-card">
         <h3>${esc(t('invoices.payTitle'))}</h3>
         <p>${esc(t('invoices.payLead'))}</p>
         ${qr}
-        ${state.settings.upi_id ? `<p class="small"><b>${esc(t('invoices.upiId', { id: state.settings.upi_id }))}</b></p>` : ''}
+        ${upiId ? `<p class="small"><b>${esc(t('invoices.upiId', { id: upiId }))}</b></p>` : ''}
         <div class="pay-rules">
           <div class="pay-rule">${esc(t('invoices.ruleWebsite'))}</div>
           <div class="pay-rule">${esc(t('invoices.ruleSocial'))}</div>
         </div>
-        <p class="small dim" style="margin-top:12px">${esc(t('invoices.noPaidButton'))}</p>
         <div class="invoice-amount" style="margin-top:14px">${esc(money(invoice.amount, invoice.currency))}</div>
-        <p class="small muted" style="margin-top:6px">Payment: <b>${esc(paymentLabel(invoice))}</b></p>
+        <p class="small muted" style="margin-top:6px">Invoice amount · Payment: <b>${esc(paymentLabel(invoice))}</b></p>
+        ${dueAmount > 0 ? `<div class="due-card"><span>Amount due</span><strong>${esc(money(dueAmount, invoice.currency))}</strong>${upiLink ? `<a class="btn btn-primary" href="${esc(upiLink)}">${icon('money')} Pay ${esc(money(dueAmount, invoice.currency))} by UPI</a>` : `<p class="small muted">Ask your manager for the UPI ID.</p>`}</div>` : `<p class="small dim" style="margin-top:12px">${esc(t('invoices.noPaidButton'))}</p>`}
         ${invoice.notes ? `<p class="small muted" style="margin-top:8px">${esc(invoice.notes)}</p>` : ''}
       </aside>
     </div>
@@ -1385,6 +1415,12 @@ function handleClick(event) {
     db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' }).then(({ error }) => {
       toast(error ? t('common.somethingWrong') : t('auth.resetSent'), error ? 'error' : '');
     });
+    return;
+  }
+
+  if (action === 'download-invoice') {
+    const invoice = state.invoices.find((item) => item.id === actionEl.dataset.id);
+    if (invoice) downloadInvoiceFile(invoice);
     return;
   }
 

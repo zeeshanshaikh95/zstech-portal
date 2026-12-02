@@ -1,7 +1,7 @@
 // Floating "Ask admin" assistant for the ZS Tech admin panel.
 // Rules-based, confirmation-first, with undo. It never touches the client portal.
 
-import { HELP_TEXT, parseCommand } from './admin-assistant.js?v=20261202i';
+import { HELP_TEXT, parseCommand } from './admin-assistant.js?v=20261202l';
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -221,7 +221,7 @@ export function initChatbot(ctx) {
         ctx.toast('Post added');
       } else if (action.type === 'invoice.paid') {
         const before = ctx.getData().invoices.find((invoice) => invoice.id === action.data.id);
-        await ctx.api.updateInvoice(action.data.id, { status: 'paid', payment_stage: 'full', paid_at: new Date().toISOString() });
+        await ctx.api.updateInvoice(action.data.id, { status: 'paid', payment_stage: 'full', due_amount: 0, paid_at: new Date().toISOString() });
         if (before) undoStack.push({ label: `invoice ${before.invoice_number}`, undo: () => ctx.api.updateInvoice(before.id, { status: before.status, paid_at: before.paid_at || null }) });
         push('assistant', 'Invoice marked as paid.');
         ctx.toast('Invoice marked paid');

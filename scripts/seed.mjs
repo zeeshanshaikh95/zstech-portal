@@ -175,6 +175,7 @@ async function addInvoice(clientId, invoice) {
   const { error } = await supabase.from('invoices').insert({
     client_id: clientId,
     ...invoice,
+    due_amount: invoice.due_amount ?? (invoice.status === 'paid' ? 0 : invoice.amount),
     storage_path: path,
     file_name: 'demo-invoice.png',
     file_type: 'image',

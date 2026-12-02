@@ -1,7 +1,7 @@
 // Local rules-based assistant for the ZS Tech admin. No AI, no network calls,
 // no client portal data. It only proposes actions; the admin must confirm.
 
-import { invoiceTotals, inrValue } from './exporters.js?v=20261202i';
+import { invoiceTotals, inrValue } from './exporters.js?v=20261202l';
 
 export const SERVICE_OPTIONS = [
   'Custom Websites',
@@ -415,6 +415,12 @@ function invoiceCommand(text, db) {
   else if (half) paymentStage = completed ? 'half_final' : 'half_advance';
   else if (explicitAmount && baseAmount && explicitAmount >= baseAmount) paymentStage = 'full';
 
+  const dueAmount = paymentStage === 'full' || paymentStage === 'half_final'
+    ? 0
+    : project && baseAmount
+      ? Math.max(baseAmount - amount, 0)
+      : amount;
+
   const due = parseDate(fieldAfter(text, ['due', 'due date']) || '') || (() => {
     const date = new Date();
     date.setDate(date.getDate() + 14);
@@ -430,6 +436,7 @@ function invoiceCommand(text, db) {
     payment_stage: paymentStage,
     items,
     amount,
+    due_amount: dueAmount,
     discount: 0,
     tax_rate: 0,
     notes: fieldAfter(text, ['notes', 'note']) || '',
@@ -447,7 +454,7 @@ function invoiceCommand(text, db) {
   return makeAction(
     'invoice.create',
     data,
-    `Create invoice for **${client.business_name || client.full_name}**${project ? `\nProject: ${project.name}` : ''}\nAmount: **Rs. ${inrValue(amount)}** · Payment: ${stageText}${completed && project ? '\nProject will be marked Live and 100% complete.' : ''}\nNo line items. After creating it, use the upload icon on the invoice row to attach the image.`,
+    `Create invoice for **${client.business_name || client.full_name}**${project ? `\nProject: ${project.name}` : ''}\nAmount: **Rs. ${inrValue(amount)}** · Payment: ${stageText}${dueAmount ? ` · Due: Rs. ${inrValue(dueAmount)}` : ''}${completed && project ? '\nProject will be marked Live and 100% complete.' : ''}\nNo line items. After creating it, use the upload icon on the invoice row to attach the image.`,
   );
 }
 
