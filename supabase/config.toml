@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.admin-delete-client]
 verify_jwt = true
+
+[functions.admin-logout-client]
+verify_jwt = true

@@ -1098,6 +1098,14 @@ function subscribeUpdates() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_reports', filter: `client_id=eq.${uid}` }, () => {
       if (state.view === 'calendar') navigate('calendar');
     })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, (payload) => {
+      const forced = payload.new?.force_logout_at;
+      const last = state.session?.user?.last_sign_in_at;
+      if (forced && (!last || new Date(forced) > new Date(last))) {
+        toast('Your session was closed by ZS Tech.', 'error');
+        db.auth.signOut();
+      }
+    })
     .subscribe();
 }
 
@@ -1135,6 +1143,14 @@ async function handleSession(session) {
     if (profile.role === 'admin') {
       await db.auth.signOut();
       state.loginError = t('auth.adminWrongDoor');
+      renderLogin();
+      return;
+    }
+    const forcedAt = profile.force_logout_at ? new Date(profile.force_logout_at) : null;
+    const lastSignIn = session.user.last_sign_in_at ? new Date(session.user.last_sign_in_at) : null;
+    if (forcedAt && (!lastSignIn || forcedAt > lastSignIn)) {
+      await db.auth.signOut();
+      state.loginError = 'Your session was closed by ZS Tech. Please sign in again.';
       renderLogin();
       return;
     }

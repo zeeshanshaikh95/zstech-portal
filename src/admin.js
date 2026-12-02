@@ -1,6 +1,6 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202l';
-import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202l';
-import { initChatbot } from './admin-chatbot.js?v=20261202l';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202m';
+import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202m';
+import { initChatbot } from './admin-chatbot.js?v=20261202m';
 import {
   downloadBlob,
   downloadInvoicePdf,
@@ -9,7 +9,7 @@ import {
   invoiceTotals,
   inrValue,
   printInvoicePdf,
-} from './exporters.js?v=20261202l';
+} from './exporters.js?v=20261202m';
 
 const config = window.PORTAL_CONFIG || {};
 const configured = Boolean(config.configured && config.supabaseUrl && config.supabaseAnonKey && window.supabase);
@@ -769,6 +769,12 @@ function renderSecurityAdmin() {
     </div>
 
     <section class="admin-section">
+      <h2>Client sessions</h2>
+      <p class="small muted">Clients stay signed in across visits. You can send a password reset email or log a client out of every device here.</p>
+      ${state.clients.length ? `<div class="admin-list" style="margin-top:12px">${state.clients.map((client) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(client.business_name || client.full_name)}</strong><small>${esc(client.full_name)} · ${esc(client.email)}</small></div><div class="admin-item-actions"><button type="button" class="btn btn-outline btn-sm" data-action="client-reset-email" data-id="${esc(client.id)}">Send reset email</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="client-logout" data-id="${esc(client.id)}">Log out client</button></div></div>`).join('')}</div>` : `<div class="empty">No clients yet.</div>`}
+    </section>
+
+    <section class="admin-section">
       <h2>Recent logins</h2>
       ${state.loginEvents.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>When</th><th>Event</th><th>Device</th><th>Detail</th></tr></thead><tbody>${state.loginEvents.map((event) => `<tr><td>${esc(dateTime(event.created_at))}</td><td>${esc(label(event.event))}</td><td>${esc(event.device || '—')}</td><td>${esc(event.detail || '—')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">No login events recorded yet.</div>`}
       <h3 style="margin-top:18px;font-size:15px">Failed attempts on this device</h3>
@@ -1312,7 +1318,7 @@ async function loadView(view) {
   } else if (view === 'exports') {
     await Promise.all([loadClients(), loadInvoices(''), loadLeads(), loadProjects(), loadSocial()]);
   } else if (view === 'security') {
-    await loadLoginEvents();
+    await Promise.all([loadLoginEvents(), loadClients()]);
   } else if (view === 'chat') {
     await loadChatThreads();
     await loadChatMessages(state.chatClientId);
@@ -1366,6 +1372,24 @@ async function recordLoginEvent(event, detail = '') {
   } catch (error) {
     console.warn('Could not record login event', error);
   }
+}
+
+async function logoutClient(clientId) {
+  const client = state.clients.find((item) => item.id === clientId);
+  if (!client) return;
+  const { data, error } = await db.functions.invoke('admin-logout-client', { body: { client_id: clientId } });
+  if (error) throw new Error(error.message || 'Could not log out the client.');
+  if (data?.error) throw new Error(data.error);
+  await recordLoginEvent('signed_out_device', `Logged out client ${client.email}`);
+  toast(`${client.business_name || client.full_name} logged out`);
+}
+
+async function sendClientResetEmail(clientId) {
+  const client = state.clients.find((item) => item.id === clientId);
+  if (!client) return;
+  const { error } = await db.auth.resetPasswordForEmail(client.email, { redirectTo: `${location.origin}/` });
+  if (error) throw error;
+  toast(`Password reset email sent to ${client.email}`);
 }
 
 async function handleSession(session) {
@@ -2527,6 +2551,18 @@ function handleClick(event) {
     return;
   }
 
+  if (action === 'client-logout') {
+    const client = state.clients.find((item) => item.id === actionEl.dataset.id);
+    if (!client) return;
+    askConfirm('Log out this client?', `This closes every active session for ${client.business_name || client.full_name}. They can sign in again with their password.`, async () => {
+      try { await logoutClient(client.id); } catch (error) { toast(error.message, 'error'); }
+    }, true);
+    return;
+  }
+  if (action === 'client-reset-email') {
+    sendClientResetEmail(actionEl.dataset.id).catch((error) => toast(error.message, 'error'));
+    return;
+  }
   if (action === 'signout-others') {
     askConfirm('Sign out other devices?', 'Every other browser signed in as this admin will be signed out. This device stays signed in.', async () => {
       try {
