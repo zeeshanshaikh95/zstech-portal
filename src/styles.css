@@ -2682,3 +2682,7 @@ html[data-theme="light"] .btn-outline {
 
 .admin-table .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
 .admin-table .icon-btn .icon { width: 14px; height: 14px; }
+
+.file-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.file-picker-input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; overflow: hidden; }
+.file-picker-name { color: var(--muted); font-size: 12px; }

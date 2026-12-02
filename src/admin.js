@@ -2119,12 +2119,16 @@ function openInvoiceModal(invoice = null, presetClient = '', presetProject = '')
       <div class="field"><label>Notes</label><input name="notes" value="${esc(record.notes || '')}"></div>
       <div class="field">
         <label>Attach the invoice file (PDF or image)</label>
-        <input name="invoice_file" type="file" accept="image/*,.pdf">
-        <small>Pick the file from your computer. It is stored privately and only the client selected above can open it in their portal.</small>
+        <div class="file-picker">
+          <input id="invoice-file-input" class="file-picker-input" name="invoice_file" type="file" accept="image/*,.pdf">
+          <label class="btn btn-outline btn-sm" for="invoice-file-input">${currentFileName ? 'Replace invoice file' : 'Choose invoice file'}</label>
+          <span class="file-picker-name" data-file-picker-name>${currentFileName ? `Attached: ${currentFileName}` : 'No file attached yet'}</span>
+        </div>
+        <small>Pick the file from your computer. It is stored privately in Supabase and only the client selected above can open it in their portal. You do not need to upload it again when editing.</small>
       </div>
       <input type="hidden" name="cloudinary_url" value="${esc(record.cloudinary_url || '')}">
       <div class="field"><label>Amount (INR) when there are no line items</label><input name="amount" type="number" min="0" step="1" value="${Number(record.amount) || (invoice ? invoiceTotal(record) : 0)}"></div>
-      ${currentFileName ? `<p class="small muted">Current file attached: <b>${esc(currentFileName)}</b>. Choose a new file above to replace it.</p>` : ''}
+      ${currentFileName ? `<p class="small muted">✓ This invoice already has a file. Choose a new one only if you want to replace it.</p>` : ''}
       <div class="field"><label>Line items</label>
         <div class="invoice-items" data-invoice-items>
           ${(record.items || []).map(invoiceItemRow).join('')}
@@ -2143,6 +2147,11 @@ function openInvoiceModal(invoice = null, presetClient = '', presetProject = '')
     form.querySelector('[name="client_id"]')?.addEventListener('change', (event) => {
       const projectSelect = form.querySelector('[name="project_id"]');
       if (projectSelect) projectSelect.innerHTML = projectOptions(event.target.value, '');
+    });
+    form.querySelector('[name="invoice_file"]')?.addEventListener('change', (event) => {
+      const name = form.querySelector('[data-file-picker-name]');
+      const file = event.target.files?.[0];
+      if (name) name.textContent = file ? `Selected: ${file.name} — click Save to upload` : 'No file attached yet';
     });
   }
 }
