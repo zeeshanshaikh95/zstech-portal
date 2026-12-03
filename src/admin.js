@@ -145,6 +145,45 @@ const money = (amount, currency = 'INR') => {
   }
 };
 
+const fileSize = (bytes) => {
+  const value = Number(bytes || 0);
+  if (!value) return '';
+  if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const VIDEO_NOTE_RE = /\[ZS-VIDEO\]([\s\S]*?)\[\/ZS-VIDEO\]/;
+const videoFromNote = (note) => {
+  const match = String(note || '').match(VIDEO_NOTE_RE);
+  if (!match) return null;
+  try {
+    const data = JSON.parse(match[1]);
+    return data?.url ? data : null;
+  } catch {
+    return null;
+  }
+};
+const parsePostVideo = (post) => {
+  const noteVideo = videoFromNote(post?.admin_note);
+  if (post?.video_url) {
+    return {
+      url: post.video_url,
+      public_id: post.video_public_id || noteVideo?.public_id || null,
+      original_name: post.video_original_name || noteVideo?.original_name || null,
+      bytes: post.video_bytes || noteVideo?.bytes || null,
+      duration: post.video_duration || noteVideo?.duration || null,
+      instagram_caption: post.instagram_caption || noteVideo?.instagram_caption || '',
+    };
+  }
+  return noteVideo;
+};
+const noteWithVideo = (note, video) => {
+  const clean = String(note || '').replace(VIDEO_NOTE_RE, '').trim();
+  if (!video?.url) return clean || null;
+  return `${clean ? `${clean}\n\n` : ''}[ZS-VIDEO]${JSON.stringify(video)}[/ZS-VIDEO]`;
+};
+let calendarVideoColumnsSupported = null;
+
 const shortDate = (value) => {
   if (!value) return '';
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00`);
@@ -882,7 +921,7 @@ function renderCalendarAdmin() {
           <h2 style="margin:0">${esc(MONTHS[month - 1])} ${year}</h2>
           <div style="display:flex;gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="publish-month">${esc(t('admin.publish'))}</button><button type="button" class="btn btn-primary btn-sm" data-action="add-post">${icon('plus')} ${esc(t('admin.addCalendar'))}</button></div>
         </div>
-        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${post.status === 'approved' ? 'Approved by client' : post.status === 'change_requested' ? 'Unapproved — change requested' : 'Unapproved — waiting for client'}${post.status === 'change_requested' && post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions"><span class="chip ${post.status === 'approved' ? 'chip-green' : 'chip-amber'}">${post.status === 'approved' ? 'Approved' : 'Unapproved'}</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
+        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${post.status === 'approved' ? 'Approved by client' : post.status === 'change_requested' ? 'Unapproved — change requested' : 'Unapproved — waiting for client'}${post.status === 'change_requested' && post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions">${parsePostVideo(post)?.url ? `<span class="chip chip-green" title="Delivered video uploaded">Video</span>` : ''}<span class="chip ${post.status === 'approved' ? 'chip-green' : 'chip-amber'}">${post.status === 'approved' ? 'Approved' : 'Unapproved'}</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
       </section>
       <section class="admin-section">
         <h2>${esc(t('admin.addReport'))}</h2>
@@ -1825,6 +1864,35 @@ async function uploadToCloudinary(file) {
   return data.secure_url;
 }
 
+function uploadVideoToCloudinary(file, onProgress) {
+  const { cloudinary_cloud_name: cloud, cloudinary_upload_preset: preset } = state.settings;
+  if (!cloud || !preset) return Promise.reject(new Error(t('admin.cloudinaryFirst')));
+  return new Promise((resolve, reject) => {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('upload_preset', preset);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/video/upload`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* keep the status error */ }
+      if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
+        if (onProgress) onProgress(100);
+        resolve(data);
+      } else {
+        reject(new Error(data.error?.message || `Video upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Video upload failed. Check your internet connection.'));
+    xhr.send(body);
+  });
+}
+
 async function uploadInvoiceFile(file, clientId) {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const path = `${clientId}/${Date.now()}-${safeName}`;
@@ -1966,28 +2034,122 @@ async function ensureCalendarMonth() {
 async function savePost(form, id = '') {
   const monthRow = await ensureCalendarMonth();
   if (!monthRow) { toast(t('admin.selectClientFirst'), 'error'); return; }
+
+  const submit = form.querySelector('button[type="submit"]');
+  const submitLabel = submit?.textContent || t('common.save');
+  const progress = form.querySelector('[data-video-progress]');
+  const progressBar = progress?.querySelector('.upload-progress-track span');
+  const progressText = progress?.querySelector('small');
+  const setProgress = (percent) => {
+    if (progressBar) progressBar.style.width = `${percent}%`;
+    if (progressText) progressText.textContent = percent >= 100 ? 'Upload complete. Saving…' : `Uploading original video… ${percent}%`;
+  };
+  const resetSubmit = () => {
+    if (!submit) return;
+    submit.disabled = false;
+    submit.textContent = submitLabel;
+  };
+
   let imageUrl = form.querySelector('[name="image_url"]').value.trim() || null;
-  const file = form.querySelector('[name="image_file"]')?.files?.[0];
-  if (file) {
+  const imageFile = form.querySelector('[name="image_file"]')?.files?.[0];
+  if (imageFile) {
     try {
-      imageUrl = await uploadToCloudinary(file);
+      imageUrl = await uploadToCloudinary(imageFile);
     } catch (error) {
       toast(error.message, 'error');
       return;
     }
   }
-  const payload = {
+
+  const videoFile = form.querySelector('[name="video_file"]')?.files?.[0];
+  const removeVideo = Boolean(form.querySelector('[name="remove_video"]')?.checked);
+  let videoUrl = form.querySelector('[name="video_url"]')?.value.trim() || null;
+  let videoPublicId = form.querySelector('[name="video_public_id"]')?.value.trim() || null;
+  let videoOriginalName = form.querySelector('[name="video_original_name"]')?.value.trim() || null;
+  let videoBytes = Number(form.querySelector('[name="video_bytes"]')?.value || 0) || null;
+  let videoDuration = Number(form.querySelector('[name="video_duration"]')?.value || 0) || null;
+
+  if (removeVideo && !videoFile) {
+    videoUrl = null;
+    videoPublicId = null;
+    videoOriginalName = null;
+    videoBytes = null;
+    videoDuration = null;
+  }
+
+  if (videoFile) {
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = 'Uploading video…';
+    }
+    if (progress) progress.hidden = false;
+    setProgress(0);
+    try {
+      const uploaded = await uploadVideoToCloudinary(videoFile, setProgress);
+      videoUrl = uploaded.secure_url;
+      videoPublicId = uploaded.public_id || null;
+      videoOriginalName = videoFile.name;
+      videoBytes = uploaded.bytes || videoFile.size || null;
+      videoDuration = uploaded.duration || null;
+    } catch (error) {
+      toast(error.message, 'error');
+      if (progress) progress.hidden = true;
+      resetSubmit();
+      return;
+    }
+  }
+
+  const instagramCaption = form.querySelector('[name="instagram_caption"]')?.value.trim() || null;
+  const existingNote = form.querySelector('[name="admin_note"]')?.value || '';
+  const videoMeta = videoUrl
+    ? {
+      url: videoUrl,
+      public_id: videoPublicId,
+      original_name: videoOriginalName,
+      bytes: videoBytes,
+      duration: videoDuration,
+      instagram_caption: instagramCaption,
+    }
+    : null;
+  const basePayload = {
     calendar_id: monthRow.id,
     client_id: state.clientId,
     day: Number(form.querySelector('[name="day"]').value || 1),
     title: form.querySelector('[name="title"]').value.trim(),
     caption: form.querySelector('[name="caption"]').value.trim() || null,
     image_url: imageUrl,
+    admin_note: noteWithVideo(existingNote, videoMeta),
   };
-  const error = id
-    ? (await db.from('calendar_posts').update(payload).eq('id', id)).error
-    : (await db.from('calendar_posts').insert(payload)).error;
-  if (error) { toast(error.message, 'error'); return; }
+  const fullPayload = {
+    ...basePayload,
+    instagram_caption: instagramCaption,
+    video_url: videoUrl,
+    video_public_id: videoPublicId,
+    video_original_name: videoOriginalName,
+    video_bytes: videoBytes,
+    video_duration: videoDuration,
+  };
+  const runSave = (payload) => (id
+    ? db.from('calendar_posts').update(payload).eq('id', id)
+    : db.from('calendar_posts').insert(payload));
+  let error = null;
+  if (calendarVideoColumnsSupported === false) {
+    ({ error } = await runSave(basePayload));
+  } else {
+    ({ error } = await runSave(fullPayload));
+    if (error && (error.code === 'PGRST204' || /schema cache|does not exist/i.test(error.message || ''))) {
+      calendarVideoColumnsSupported = false;
+      ({ error } = await runSave(basePayload));
+    } else if (!error) {
+      calendarVideoColumnsSupported = true;
+    }
+  }
+  if (error) {
+    toast(error.message, 'error');
+    if (progress) progress.hidden = true;
+    resetSubmit();
+    return;
+  }
   closeModal();
   toast(t('admin.saved'));
   await loadCalendar(state.clientId);
@@ -2524,12 +2686,14 @@ async function resetDemoData() {
   navigate(state.view);
 }
 function openPostModal(post = null) {
-  const p = post || { day: 1, title: '', caption: '', image_url: '' };
+  const p = post || { day: 1, title: '', caption: '', image_url: '', instagram_caption: '', video_url: '', admin_note: '' };
+  const video = parsePostVideo(p);
+  const videoMeta = [video?.original_name, fileSize(video?.bytes)].filter(Boolean).join(' · ');
   openModal(`
     <div class="modal-head"><div><h2>${post ? t('common.edit') : t('admin.addCalendar')}</h2></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
     <form class="admin-form" data-admin-form="save-post" data-id="${post ? esc(post.id) : ''}">
       <div class="form-row"><div class="field"><label>${esc(t('admin.day'))}</label><input name="day" type="number" min="1" max="31" value="${p.day}" required></div><div class="field"><label>${esc(t('admin.titleField'))}</label><input name="title" value="${esc(p.title || '')}" required></div></div>
-      <div class="field"><label>${esc(t('admin.caption'))}</label><textarea name="caption">${esc(p.caption || '')}</textarea></div>
+      <div class="field"><label>${esc(t('admin.caption'))}</label><textarea name="caption">${esc(p.caption || '')}</textarea><small>Internal creative brief. The client sees this as the post direction.</small></div>
       <input type="hidden" name="image_url" value="${esc(p.image_url || '')}">
       <div class="field">
         <label>Post image</label>
@@ -2537,6 +2701,32 @@ function openPostModal(post = null) {
         <small>Pick an image from your computer. It uploads to Cloudinary automatically.</small>
       </div>
       ${p.image_url ? `<div class="field"><label>Current image</label><div class="qr-box" style="max-width:240px"><img src="${esc(p.image_url)}" alt="Calendar post image"></div></div>` : ''}
+      <div class="field">
+        <label>${esc(t('admin.deliveredVideo'))}</label>
+        <input name="video_file" type="file" accept="video/*">
+        <small>${esc(t('admin.videoUploadNote'))}</small>
+        <div class="upload-progress" data-video-progress hidden>
+          <div class="upload-progress-track"><span></span></div>
+          <small>Uploading original video… 0%</small>
+        </div>
+      </div>
+      ${video?.url ? `<div class="field">
+        <label>${esc(t('admin.currentVideo'))}</label>
+        <video class="admin-video-preview" src="${esc(video.url)}" controls preload="metadata"></video>
+        <small>${esc(videoMeta || 'Uploaded to Cloudinary')}</small>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" name="remove_video" style="width:auto"> ${esc(t('admin.removeVideo'))}</label>
+      </div>` : ''}
+      <input type="hidden" name="admin_note" value="${esc(p.admin_note || '')}">
+      <input type="hidden" name="video_url" value="${esc(video?.url || '')}">
+      <input type="hidden" name="video_public_id" value="${esc(video?.public_id || '')}">
+      <input type="hidden" name="video_original_name" value="${esc(video?.original_name || '')}">
+      <input type="hidden" name="video_bytes" value="${esc(video?.bytes || '')}">
+      <input type="hidden" name="video_duration" value="${esc(video?.duration || '')}">
+      <div class="field">
+        <label>${esc(t('admin.instagramCaption'))}</label>
+        <textarea name="instagram_caption" rows="5" placeholder="Paste the exact Instagram caption here. Line breaks and hashtags are kept.">${esc(video?.instagram_caption || '')}</textarea>
+        <small>Shown to the client below the delivered video, with a copy button.</small>
+      </div>
       <div class="admin-item-actions" style="justify-content:flex-end">
         ${post ? `<button type="button" class="btn btn-ghost danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button>` : ''}
         <button type="submit" class="btn btn-primary">${esc(t('common.save'))}</button>

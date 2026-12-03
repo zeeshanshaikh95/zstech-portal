@@ -2955,3 +2955,153 @@ html[data-theme="light"] .btn-outline {
   font-size: 24px;
   line-height: 1;
 }
+
+/* ---------- delivered calendar videos ---------- */
+
+.calendar-thumb {
+  position: relative;
+}
+
+.calendar-video-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(5, 10, 25, 0.82);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
+}
+
+.calendar-video-badge .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.post-decision-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-decision-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.post-decision-row .btn {
+  flex: none;
+}
+
+.video-viewer {
+  display: grid;
+  gap: 12px;
+}
+
+.video-viewer video {
+  width: 100%;
+  max-height: 60vh;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #000;
+}
+
+.video-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.video-meta .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.instagram-caption {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.instagram-caption .section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.instagram-caption h3 {
+  font-size: 16px;
+}
+
+.instagram-caption pre {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-video-preview {
+  width: 100%;
+  max-height: 260px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #000;
+}
+
+.upload-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.upload-progress[hidden] {
+  display: none;
+}
+
+.upload-progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.upload-progress-track span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.upload-progress small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .post-decision-row {
+    flex-wrap: wrap;
+  }
+
+  .post-decision-row select,
+  .post-decision-row .btn {
+    width: 100%;
+  }
+}

@@ -70,6 +70,38 @@ const money = (amount, currency = 'INR') => {
   }
 };
 
+const fileSize = (bytes) => {
+  const value = Number(bytes || 0);
+  if (!value) return '';
+  if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const VIDEO_NOTE_RE = /\[ZS-VIDEO\]([\s\S]*?)\[\/ZS-VIDEO\]/;
+const parsePostVideo = (post) => {
+  const noteVideo = (() => {
+    const match = String(post?.admin_note || '').match(VIDEO_NOTE_RE);
+    if (!match) return null;
+    try {
+      const data = JSON.parse(match[1]);
+      return data?.url ? data : null;
+    } catch {
+      return null;
+    }
+  })();
+  if (post?.video_url) {
+    return {
+      url: post.video_url,
+      public_id: post.video_public_id || noteVideo?.public_id || null,
+      original_name: post.video_original_name || noteVideo?.original_name || null,
+      bytes: post.video_bytes || noteVideo?.bytes || null,
+      duration: post.video_duration || noteVideo?.duration || null,
+      instagram_caption: post.instagram_caption || noteVideo?.instagram_caption || '',
+    };
+  }
+  return noteVideo;
+};
+
 const shortDate = (value) => {
   if (!value) return '';
   const date = new Date(`${value}T12:00:00`);
@@ -994,7 +1026,7 @@ function renderCalendar() {
       <div class="calendar-cell ${post ? 'has-post' : ''}" ${post ? `data-action="open-post" data-id="${esc(post.id)}"` : ''}>
         <div class="calendar-day"><span>${day}</span>${post ? `<span class="calendar-status ${esc(post.status)}"></span>` : ''}</div>
         ${post
-          ? `<div class="calendar-thumb">${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}" loading="lazy">` : ''}</div><div class="calendar-title">${esc(post.title)}</div>`
+          ? `<div class="calendar-thumb">${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}" loading="lazy">` : ''}${parsePostVideo(post)?.url ? `<span class="calendar-video-badge">${icon('play')} Video</span>` : ''}</div><div class="calendar-title">${esc(post.title)}</div>`
           : ''}
       </div>
     `);
@@ -1581,6 +1613,8 @@ async function raiseQuery(form) {
 function openPostModal(postId) {
   const post = state.calendar.posts.find((item) => item.id === postId);
   if (!post) return;
+  const video = parsePostVideo(post);
+  const hasVideo = Boolean(video?.url);
   const status = post.status === 'approved'
     ? `<span class="chip chip-green">${esc(t('calendar.approved'))}</span>`
     : post.status === 'change_requested'
@@ -1588,11 +1622,14 @@ function openPostModal(postId) {
       : `<span class="chip">${esc(t('calendar.pending'))}</span>`;
   const actions = `<div class="field" style="margin-top:12px">
     <label>Your decision</label>
-    <select id="post-decision" data-post-id="${esc(post.id)}">
-      <option value="approved" ${post.status === 'approved' ? 'selected' : ''}>${esc(t('calendar.approved'))}</option>
-      <option value="unapproved" ${post.status !== 'approved' ? 'selected' : ''}>Unapproved</option>
-    </select>
-    <small>You can change this decision anytime.</small>
+    <div class="post-decision-row">
+      <select id="post-decision" data-post-id="${esc(post.id)}">
+        <option value="approved" ${post.status === 'approved' ? 'selected' : ''}>${esc(t('calendar.approved'))}</option>
+        <option value="unapproved" ${post.status !== 'approved' ? 'selected' : ''}>Unapproved</option>
+      </select>
+      <button type="button" class="btn btn-outline" data-action="view-post-video" data-id="${esc(post.id)}" ${hasVideo ? '' : `disabled title="${esc(t('calendar.videoNotDelivered'))}"`}>${icon('play')} ${esc(t('calendar.viewVideo'))}</button>
+    </div>
+    <small>${hasVideo ? 'Watch the delivered video and download the original file.' : esc(t('calendar.videoNotDelivered'))} You can change this decision anytime.</small>
   </div>`;
   openModal(`
     <div class="modal-head">
@@ -1601,7 +1638,7 @@ function openPostModal(postId) {
     </div>
     <div class="post-detail">
       ${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}">` : ''}
-      <div style="display:flex;align-items:center;gap:8px">${status}</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${status}${hasVideo ? `<span class="chip chip-green">${icon('play')} ${esc(t('calendar.videoReady'))}</span>` : ''}</div>
       ${post.caption ? `<p class="small muted">${esc(post.caption)}</p>` : ''}
       ${actions}
     </div>
@@ -1610,6 +1647,93 @@ function openPostModal(postId) {
     const decision = event.target.value;
     approvePost(post.id, decision === 'approved' ? 'approved' : 'change_requested', decision === 'approved' ? '' : 'Client marked this post as unapproved.');
   });
+}
+
+function postVideoFilename(post) {
+  const video = parsePostVideo(post);
+  const original = String(video?.original_name || '').trim();
+  if (original) return original.replace(/[\\/:*?"<>|]/g, '_');
+  const safeTitle = String(post?.title || 'calendar-video')
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'video';
+  const extension = String(video?.url || '').split('?')[0].split('.').pop() || 'mp4';
+  return `ZS-Tech-${safeTitle}.${extension}`;
+}
+
+function cloudinaryDownloadUrl(url, filename) {
+  if (!url || !url.includes('/upload/')) return url;
+  const base = String(filename || 'video')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_') || 'video';
+  return url.replace('/upload/', `/upload/fl_attachment:${encodeURIComponent(base)}/`);
+}
+
+async function downloadPostVideo(post) {
+  const video = parsePostVideo(post);
+  if (!video?.url) {
+    toast(t('calendar.videoNotDelivered'), 'error');
+    return;
+  }
+  const filename = postVideoFilename(post);
+  const link = document.createElement('a');
+  link.href = cloudinaryDownloadUrl(video.url, filename);
+  link.download = filename;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  toast('Download started');
+}
+
+async function copyPostCaption(post) {
+  const text = parsePostVideo(post)?.instagram_caption || '';
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  toast(t('calendar.captionCopied'));
+}
+
+function openVideoModal(post) {
+  const video = parsePostVideo(post);
+  if (!video?.url) {
+    toast(t('calendar.videoNotDelivered'), 'error');
+    return;
+  }
+  const meta = [video.original_name, fileSize(video.bytes)].filter(Boolean).join(' · ');
+  const caption = video.instagram_caption || '';
+  openModal(`
+    <div class="modal-head">
+      <div><h2>${esc(t('calendar.deliveredVideo'))}</h2><p>${esc(post.title)} · ${esc(t('calendar.postTitle', { day: post.day }))}</p></div>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+    </div>
+    <div class="video-viewer">
+      <video src="${esc(video.url)}" controls playsinline preload="metadata"></video>
+      <div class="video-meta">
+        <span class="chip chip-green">${esc(t('calendar.originalQuality'))}</span>
+        ${meta ? `<span class="small muted">${esc(meta)}</span>` : ''}
+      </div>
+      <button type="button" class="btn btn-primary" data-action="download-post-video" data-id="${esc(post.id)}">${icon('download')} ${esc(t('calendar.downloadVideo'))}</button>
+    </div>
+    <div class="instagram-caption">
+      <div class="section-head" style="margin-bottom:8px">
+        <h3>${esc(t('calendar.instagramCaption'))}</h3>
+        ${caption ? `<button type="button" class="btn btn-outline btn-sm" data-action="copy-post-caption" data-id="${esc(post.id)}">${icon('copy')} ${esc(t('calendar.copyCaption'))}</button>` : ''}
+      </div>
+      <pre>${esc(caption || 'Instagram caption will appear here once your manager adds it.')}</pre>
+    </div>
+  `);
 }
 
 function openRaiseQueryModal(serviceId) {
@@ -1722,6 +1846,24 @@ function handleClick(event) {
 
   if (action === 'open-post') {
     openPostModal(actionEl.dataset.id);
+    return;
+  }
+
+  if (action === 'view-post-video') {
+    const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id);
+    if (post) openVideoModal(post);
+    return;
+  }
+
+  if (action === 'download-post-video') {
+    const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id);
+    if (post) downloadPostVideo(post);
+    return;
+  }
+
+  if (action === 'copy-post-caption') {
+    const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id);
+    if (post) copyPostCaption(post);
     return;
   }
 
