@@ -1629,7 +1629,7 @@ function openPostModal(postId) {
       </select>
       <button type="button" class="btn btn-outline" data-action="view-post-video" data-id="${esc(post.id)}" ${hasVideo ? '' : `disabled title="${esc(t('calendar.videoNotDelivered'))}"`}>${icon('play')} ${esc(t('calendar.viewVideo'))}</button>
     </div>
-    <small>${hasVideo ? 'Watch the delivered video and download the original file.' : `${esc(t('calendar.videoNotDelivered'))}.`} You can change this decision anytime.</small>
+    <small>${hasVideo ? esc(t('calendar.videoHint')) : `${esc(t('calendar.videoNotDelivered'))}.`} ${esc(t('calendar.decisionAnytime'))}</small>
   </div>`;
   openModal(`
     <div class="modal-head">

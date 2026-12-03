@@ -222,6 +222,8 @@ const translations = {
       copyCaption: 'Copy caption',
       captionCopied: 'Caption copied',
       videoReady: 'Video ready',
+      videoHint: 'Watch the delivered video and download the original file.',
+      decisionAnytime: 'You can change this decision anytime.',
     },
     chat: {
       title: 'Chat with Your Manager',
@@ -657,6 +659,8 @@ const translations = {
       copyCaption: 'Caption copy karein',
       captionCopied: 'Caption copy ho gaya',
       videoReady: 'Video ready',
+      videoHint: 'Delivered video dekhein aur original file download karein.',
+      decisionAnytime: 'Aap yeh decision kabhi bhi badal sakte hain.',
     },
     chat: {
       title: 'Manager se Chat',
