@@ -19,6 +19,7 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - `supabase/migrations/0006_force_logout.sql` / `0007_profile_realtime.sql` - admin-forced client logout and realtime
 - `supabase/migrations/0008_project_service_link.sql` - links projects to client services so progress stays in sync
 - `supabase/migrations/0010_calendar_videos.sql` - delivered calendar videos and Instagram captions (the app also keeps a JSON fallback in `admin_note` until this migration is run)
+- `supabase/migrations/0011_client_calendar_post_edit.sql` - allows clients to edit calendar post title and Instagram caption from the delivered-video viewer
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant

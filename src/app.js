@@ -1705,6 +1705,53 @@ async function copyPostCaption(post) {
   toast(t('calendar.captionCopied'));
 }
 
+async function savePostVideoMeta(form) {
+  const postId = form?.dataset?.id;
+  const post = state.calendar.posts.find((item) => item.id === postId);
+  if (!post) return;
+  const submit = form.querySelector('button[type="submit"]');
+  const title = form.querySelector('[name="title"]')?.value?.trim() || '';
+  const instagramCaption = form.querySelector('[name="instagram_caption"]')?.value?.trim() || '';
+  if (!title) {
+    toast('Title is required', 'error');
+    return;
+  }
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = t('common.loading');
+  }
+  const { error } = await db.rpc('client_update_calendar_post', {
+    p_post_id: postId,
+    p_title: title,
+    p_instagram_caption: instagramCaption || null,
+  });
+  if (error) {
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = t('common.save');
+    }
+    const msg = /function .* does not exist|schema cache/i.test(error.message || '')
+      ? 'Please run Supabase migration 0011_client_calendar_post_edit.sql, then try again.'
+      : error.message;
+    toast(msg, 'error');
+    return;
+  }
+  post.title = title;
+  post.instagram_caption = instagramCaption || null;
+  const match = String(post.admin_note || '').match(VIDEO_NOTE_RE);
+  if (match) {
+    try {
+      const video = JSON.parse(match[1]);
+      video.instagram_caption = instagramCaption || '';
+      const clean = String(post.admin_note || '').replace(VIDEO_NOTE_RE, '').trim();
+      post.admin_note = `${clean ? `${clean}\n\n` : ''}[ZS-VIDEO]${JSON.stringify(video)}[/ZS-VIDEO]`;
+    } catch { /* keep existing note */ }
+  }
+  toast(t('admin.saved'));
+  openVideoModal(post);
+  renderCalendar();
+}
+
 function openVideoModal(post) {
   const video = parsePostVideo(post);
   if (!video?.url) {
@@ -1726,12 +1773,31 @@ function openVideoModal(post) {
       </div>
       <button type="button" class="btn btn-primary" data-action="download-post-video" data-id="${esc(post.id)}">${icon('download')} ${esc(t('calendar.downloadVideo'))}</button>
     </div>
-    <div class="instagram-caption">
+    <div class="instagram-caption" id="video-caption-block">
       <div class="section-head" style="margin-bottom:8px">
         <h3>${esc(t('calendar.instagramCaption'))}</h3>
-        ${caption ? `<button type="button" class="btn btn-outline btn-sm" data-action="copy-post-caption" data-id="${esc(post.id)}">${icon('copy')} ${esc(t('calendar.copyCaption'))}</button>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${caption ? `<button type="button" class="btn btn-outline btn-sm" data-action="copy-post-caption" data-id="${esc(post.id)}">${icon('copy')} ${esc(t('calendar.copyCaption'))}</button>` : ''}
+          <button type="button" class="btn btn-outline btn-sm" data-action="edit-post-video-meta" data-id="${esc(post.id)}">${icon('edit')} ${esc(t('common.edit'))}</button>
+        </div>
       </div>
-      <pre>${esc(caption || 'Instagram caption will appear here once your manager adds it.')}</pre>
+      <div id="video-caption-view">
+        <pre>${esc(caption || 'Instagram caption will appear here once your manager adds it.')}</pre>
+      </div>
+      <form id="video-caption-edit" class="stack" data-form="save-post-video-meta" data-id="${esc(post.id)}" hidden style="margin-top:8px">
+        <div class="field">
+          <label>${esc(t('admin.titleField'))}</label>
+          <input name="title" type="text" value="${esc(post.title || '')}" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label>${esc(t('calendar.instagramCaption'))}</label>
+          <textarea name="instagram_caption" rows="6" placeholder="Write your Instagram caption...">${esc(caption)}</textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary btn-sm">${esc(t('common.save'))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-post-video-meta">${esc(t('common.cancel'))}</button>
+        </div>
+      </form>
     </div>
   `);
 }
@@ -1867,6 +1933,18 @@ function handleClick(event) {
     return;
   }
 
+  if (action === 'edit-post-video-meta') {
+    document.getElementById('video-caption-view')?.setAttribute('hidden', '');
+    document.getElementById('video-caption-edit')?.removeAttribute('hidden');
+    return;
+  }
+
+  if (action === 'cancel-post-video-meta') {
+    document.getElementById('video-caption-edit')?.setAttribute('hidden', '');
+    document.getElementById('video-caption-view')?.removeAttribute('hidden');
+    return;
+  }
+
   if (action === 'approve-post') {
     approvePost(actionEl.dataset.id, 'approved');
     return;
@@ -1951,6 +2029,11 @@ function handleSubmit(event) {
 
   if (type === 'feedback') {
     submitFeedback(form);
+    return;
+  }
+
+  if (type === 'save-post-video-meta') {
+    savePostVideoMeta(form);
     return;
   }
 
