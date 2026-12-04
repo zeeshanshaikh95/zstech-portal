@@ -21,7 +21,8 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - `supabase/migrations/0010_calendar_videos.sql` - delivered calendar videos and Instagram captions (the app also keeps a JSON fallback in `admin_note` until this migration is run)
 - `supabase/migrations/0011_client_calendar_post_edit.sql` - allows clients to edit calendar post title and Instagram caption from the delivered-video viewer
 - `supabase/migrations/0012_security_hardening.sql` - hardens profile-field protection, private settings access, and signup metadata handling
-- `supabase/migrations/0013_client_calendar_video_upload.sql` - lets clients upload a calendar video for admin review/download
+- `supabase/migrations/0013_client_calendar_video_upload.sql` - legacy single client-upload columns (superseded by 0014)
+- `supabase/migrations/0014_client_calendar_video_uploads.sql` - lets clients upload multiple calendar videos (max 15 per post) for admin review/download
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant

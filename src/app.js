@@ -1291,8 +1291,22 @@ async function loadCalendarData() {
     const { data: posts, error } = await db.from('calendar_posts').select('*').eq('calendar_id', monthRow.id).order('day', { ascending: true });
     if (error) throw error;
     state.calendar.posts = posts || [];
+    const postIds = state.calendar.posts.map((p) => p.id);
+    if (postIds.length) {
+      const { data: clientVideos, error: cvError } = await db
+        .from('calendar_post_client_videos')
+        .select('*')
+        .in('post_id', postIds)
+        .order('created_at', { ascending: true });
+      const map = {};
+      if (!cvError) (clientVideos || []).forEach((v) => { (map[v.post_id] ||= []).push(v); });
+      state.calendar.clientVideos = map;
+    } else {
+      state.calendar.clientVideos = {};
+    }
   } else {
     state.calendar.posts = [];
+    state.calendar.clientVideos = {};
   }
   const { data: report } = await db
     .from('calendar_reports')
@@ -1621,46 +1635,68 @@ const parseClientVideo = (post) => (post?.client_video_url ? {
   uploaded_at: post.client_video_uploaded_at || null,
 } : null);
 
-async function uploadClientPostVideo(postId, file) {
+async function uploadClientPostVideos(postId, files) {
   const post = state.calendar.posts.find((item) => item.id === postId);
-  if (!post || !file) return;
+  if (!post || !files.length) return;
   const statusEl = document.getElementById('client-video-upload-status');
   const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
-  try {
-    setStatus('Uploading video… 0%');
-    const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
-      setStatus(`Uploading video… ${Math.round(ratio * 100)}%`);
-    });
-    setStatus('Saving upload…');
-    const payload = {
-      p_post_id: postId,
-      p_video_url: uploaded.secure_url,
-      p_video_public_id: uploaded.public_id || null,
-      p_video_original_name: file.name || null,
-      p_video_bytes: uploaded.bytes || file.size || null,
-      p_video_duration: uploaded.duration || null,
-    };
-    let { error } = await db.rpc('client_upload_calendar_video', payload);
-    if (error) {
-      // Fallback: if RPC/migration not installed yet, try direct update (may fail under RLS) then show clear message.
-      const msg = /function .* does not exist|schema cache/i.test(error.message || '')
-        ? 'Upload saved to Cloudinary, but the portal needs Supabase migration 0013_client_calendar_video_upload.sql to finish saving it. Please ask ZS Tech to run it.'
-        : error.message;
-      throw new Error(msg);
+  const list = (state.calendar.clientVideos[postId] ||= []);
+  const remaining = Math.max(0, 15 - list.length);
+  if (remaining <= 0) {
+    toast('Maximum 15 videos allowed for this post.', 'error');
+    return;
+  }
+  const queue = files.slice(0, remaining);
+  if (files.length > remaining) toast(`Only ${remaining} more video${remaining === 1 ? '' : 's'} can be uploaded (max 15).`, 'error');
+
+  let uploadedCount = 0;
+  for (let i = 0; i < queue.length; i += 1) {
+    const file = queue[i];
+    const overall = `${list.length + 1}/15`;
+    try {
+      setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… 0% (${overall})`);
+      const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
+        setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… ${Math.round(ratio * 100)}% (${overall})`);
+      });
+      setStatus(`Saving ${file.name}…`);
+      const payload = {
+        p_post_id: postId,
+        p_video_url: uploaded.secure_url,
+        p_video_public_id: uploaded.public_id || null,
+        p_video_original_name: file.name || null,
+        p_video_bytes: uploaded.bytes || file.size || null,
+        p_video_duration: uploaded.duration || null,
+      };
+      const { error } = await db.rpc('client_upload_calendar_video', payload);
+      if (error) {
+        const msg = /function .* does not exist|schema cache|relation .* does not exist/i.test(error.message || '')
+          ? 'Upload saved to Cloudinary, but the portal needs Supabase migration 0014_client_calendar_video_uploads.sql to finish saving it. Please ask ZS Tech to run it.'
+          : error.message;
+        throw new Error(msg);
+      }
+      list.push({
+        id: `local-${Date.now()}-${i}`,
+        post_id: postId,
+        client_id: state.session.user.id,
+        video_url: payload.p_video_url,
+        video_public_id: payload.p_video_public_id,
+        video_original_name: payload.p_video_original_name,
+        video_bytes: payload.p_video_bytes,
+        video_duration: payload.p_video_duration,
+        created_at: new Date().toISOString(),
+      });
+      uploadedCount += 1;
+    } catch (error) {
+      console.error(error);
+      toast(error.message || 'Video upload failed.', 'error');
+      break;
     }
-    post.client_video_url = payload.p_video_url;
-    post.client_video_public_id = payload.p_video_public_id;
-    post.client_video_original_name = payload.p_video_original_name;
-    post.client_video_bytes = payload.p_video_bytes;
-    post.client_video_duration = payload.p_video_duration;
-    post.client_video_uploaded_at = new Date().toISOString();
-    toast('Video uploaded. ZS Tech can now access it.');
+  }
+
+  if (uploadedCount) {
+    toast(`${uploadedCount} video${uploadedCount === 1 ? '' : 's'} uploaded. ZS Tech can now access ${uploadedCount === 1 ? 'it' : 'them'}.`);
     openPostModal(postId);
     renderCalendar();
-  } catch (error) {
-    console.error(error);
-    setStatus(error.message || 'Video upload failed.');
-    toast(error.message || 'Video upload failed.', 'error');
   }
 }
 
@@ -1669,8 +1705,8 @@ function openPostModal(postId) {
   if (!post) return;
   const video = parsePostVideo(post);
   const hasVideo = Boolean(video?.url);
-  const clientVideo = parseClientVideo(post);
-  const hasClientVideo = Boolean(clientVideo?.url);
+  const clientVideos = state.calendar.clientVideos?.[post.id] || [];
+  const clientVideoCount = clientVideos.length;
   const status = post.status === 'approved'
     ? `<span class="chip chip-green">${esc(t('calendar.approved'))}</span>`
     : post.status === 'change_requested'
@@ -1684,12 +1720,13 @@ function openPostModal(postId) {
         <option value="unapproved" ${post.status !== 'approved' ? 'selected' : ''}>Unapproved</option>
       </select>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:160px">
-        <button type="button" class="btn btn-outline" data-action="upload-post-video" data-id="${esc(post.id)}">${icon('upload') || icon('plus')} ${esc(hasClientVideo ? 'Replace upload' : 'Upload video')}</button>
+        <button type="button" class="btn btn-outline" data-action="upload-post-video" data-id="${esc(post.id)}" ${clientVideoCount >= 15 ? 'disabled' : ''}>${icon('upload')} ${esc('Upload video')}</button>
         <button type="button" class="btn btn-outline" data-action="view-post-video" data-id="${esc(post.id)}" ${hasVideo ? '' : `disabled title="${esc(t('calendar.videoNotDelivered'))}"`}>${icon('play')} ${esc(t('calendar.viewVideo'))}</button>
       </div>
     </div>
-    <input type="file" id="client-video-input-${esc(post.id)}" accept="video/mp4,video/*" hidden>
-    <div id="client-video-upload-status" class="small muted" style="margin-top:8px">${hasClientVideo ? `Your upload: ${esc(clientVideo.original_name || 'Video uploaded')} ${clientVideo.bytes ? `· ${esc(fileSize(clientVideo.bytes))}` : ''}` : 'Upload your video here. The ZS Tech admin will receive it.'}</div>
+    <input type="file" id="client-video-input-${esc(post.id)}" accept="video/mp4,video/*" multiple hidden>
+    <div id="client-video-upload-status" class="small muted" style="margin-top:8px">${clientVideoCount ? `${clientVideoCount}/15 video${clientVideoCount === 1 ? '' : 's'} uploaded for ZS Tech.` : 'Upload your videos here (up to 15). The ZS Tech admin will receive them.'}</div>
+    ${clientVideos.length ? `<div class="stack" style="margin-top:10px">${clientVideos.map((v, i) => `<div class="admin-item" style="padding:10px 12px"><div class="admin-item-main"><strong style="font-size:14px">${esc(v.video_original_name || `Video ${i + 1}`)}</strong><span>${esc(fileSize(v.video_bytes))}${v.created_at ? ` · ${esc(new Date(v.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}` : ''}</span></div></div>`).join('')}</div>` : ''}
     <small>${hasVideo ? esc(t('calendar.videoHint')) : `${esc(t('calendar.videoNotDelivered'))}.`} ${esc(t('calendar.decisionAnytime'))}</small>
   </div>`;
   openModal(`
@@ -2012,9 +2049,9 @@ function handleClick(event) {
     const id = actionEl.dataset.id;
     const input = document.getElementById(`client-video-input-${id}`);
     if (input) {
-      input.onchange = () => {
-        const file = input.files?.[0];
-        if (file) uploadClientPostVideo(id, file);
+      input.onchange = async () => {
+        const files = Array.from(input.files || []);
+        if (files.length) await uploadClientPostVideos(id, files);
         input.value = '';
       };
       input.click();
