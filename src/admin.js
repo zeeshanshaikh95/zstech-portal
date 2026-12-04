@@ -2762,12 +2762,14 @@ function openPostModal(post = null) {
           ${clientVideos.map((cv, i) => {
             const meta = [cv.video_original_name || `Video ${i + 1}`, fileSize(cv.video_bytes)].filter(Boolean).join(' · ');
             const safeName = esc(cv.video_original_name || `client-video-${i + 1}.mp4`);
+            const videoUrl = cv.video_url || cv.url || '';
+            const download = videoUrl ? videoUrl.replace('/upload/', `/upload/fl_attachment:${encodeURIComponent((cv.video_original_name || `client-video-${i + 1}`).replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_'))}/`) : '';
             return `<div style="border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px">
-              <video class="admin-video-preview" src="${esc(cv.url)}" controls playsinline preload="metadata"></video>
+              <video class="admin-video-preview" src="${esc(videoUrl)}" controls playsinline preload="auto"></video>
               <small>${esc(meta || 'Uploaded by client')}</small>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-                <button type="button" class="btn btn-outline btn-sm" data-action="download-client-video" data-url="${esc(cv.url)}" data-name="${safeName}">Download</button>
-                <a class="btn btn-ghost btn-sm" href="${esc(cv.url)}" target="_blank" rel="noopener">Open original</a>
+                <a class="btn btn-outline btn-sm" href="${esc(download || videoUrl)}" download="${safeName}">Download</a>
+                <a class="btn btn-ghost btn-sm" href="${esc(videoUrl)}" target="_blank" rel="noopener">Open video in new tab</a>
               </div>
             </div>`;
           }).join('')}
