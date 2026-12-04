@@ -105,7 +105,7 @@ async function ensureProfile(user, role, fullName, businessName, forceChange) {
   } else {
     const { error } = await supabase
       .from('profiles')
-      .update({ role, full_name: fullName, business_name: businessName })
+      .update({ role, full_name: fullName, business_name: businessName, must_change_password: forceChange })
       .eq('id', user.id);
     if (error) throw error;
   }

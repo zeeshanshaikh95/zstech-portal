@@ -1,17 +1,28 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+const allowedOrigins = new Set([
+  'https://my.zstech.space',
+  'http://localhost:4321',
+  'http://127.0.0.1:4321',
+]);
+
+const corsHeadersFor = (req: Request) => {
+  const origin = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': allowedOrigins.has(origin) ? origin : 'https://my.zstech.space',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
 };
 
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, corsHeaders: Record<string, string>) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersFor(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -21,12 +32,12 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
 
   if (!supabaseUrl || !serviceKey || !anonKey) {
-    return json({ error: 'Server is not configured.' }, 500);
+    return json({ error: 'Server is not configured.' }, 500, corsHeaders);
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
   if (!authHeader.startsWith('Bearer ')) {
-    return json({ error: 'Please sign in again.' }, 401);
+    return json({ error: 'Please sign in again.' }, 401, corsHeaders);
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
@@ -35,7 +46,7 @@ Deno.serve(async (req) => {
 
   const { data: userData, error: userError } = await userClient.auth.getUser();
   if (userError || !userData.user) {
-    return json({ error: 'Please sign in again.' }, 401);
+    return json({ error: 'Please sign in again.' }, 401, corsHeaders);
   }
 
   const admin = createClient(supabaseUrl, serviceKey);
@@ -47,7 +58,7 @@ Deno.serve(async (req) => {
     .single();
 
   if (profile?.role !== 'admin') {
-    return json({ error: 'Only the owner can create clients.' }, 403);
+    return json({ error: 'Only the owner can create clients.' }, 403, corsHeaders);
   }
 
   let payload: {
@@ -67,7 +78,7 @@ Deno.serve(async (req) => {
   try {
     payload = await req.json();
   } catch {
-    return json({ error: 'Invalid request.' }, 400);
+    return json({ error: 'Invalid request.' }, 400, corsHeaders);
   }
 
   const email = payload.email?.trim().toLowerCase();
@@ -83,11 +94,11 @@ Deno.serve(async (req) => {
   const services = Array.isArray(payload.services) ? payload.services.filter(Boolean) : [];
 
   if (!email || !password || !fullName || !businessName) {
-    return json({ error: 'Email, password, name and business name are required.' }, 400);
+    return json({ error: 'Email, password, name and business name are required.' }, 400, corsHeaders);
   }
 
   if (password.length < 8) {
-    return json({ error: 'The temporary password must be at least 8 characters.' }, 400);
+    return json({ error: 'The temporary password must be at least 8 characters.' }, 400, corsHeaders);
   }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -104,7 +115,7 @@ Deno.serve(async (req) => {
   });
 
   if (createError) {
-    return json({ error: createError.message }, 400);
+    return json({ error: createError.message }, 400, corsHeaders);
   }
 
   const clientId = created.user.id;
@@ -144,5 +155,5 @@ Deno.serve(async (req) => {
       notes,
       services,
     },
-  });
+  }, 200, corsHeaders);
 });
