@@ -177,6 +177,15 @@ const parsePostVideo = (post) => {
   }
   return noteVideo;
 };
+
+const parseClientVideo = (post) => (post?.client_video_url ? {
+  url: post.client_video_url,
+  public_id: post.client_video_public_id || null,
+  original_name: post.client_video_original_name || null,
+  bytes: post.client_video_bytes || null,
+  duration: post.client_video_duration || null,
+  uploaded_at: post.client_video_uploaded_at || null,
+} : null);
 const noteWithVideo = (note, video) => {
   const clean = String(note || '').replace(VIDEO_NOTE_RE, '').trim();
   if (!video?.url) return clean || null;
@@ -921,7 +930,7 @@ function renderCalendarAdmin() {
           <h2 style="margin:0">${esc(MONTHS[month - 1])} ${year}</h2>
           <div style="display:flex;gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="publish-month">${esc(t('admin.publish'))}</button><button type="button" class="btn btn-primary btn-sm" data-action="add-post">${icon('plus')} ${esc(t('admin.addCalendar'))}</button></div>
         </div>
-        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${post.status === 'approved' ? 'Approved by client' : post.status === 'change_requested' ? 'Unapproved — change requested' : 'Unapproved — waiting for client'}${post.status === 'change_requested' && post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions">${parsePostVideo(post)?.url ? `<span class="chip chip-green" title="Delivered video uploaded">Video</span>` : ''}<span class="chip ${post.status === 'approved' ? 'chip-green' : 'chip-amber'}">${post.status === 'approved' ? 'Approved' : 'Unapproved'}</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
+        ${state.calendar.posts.length ? `<div class="admin-list">${state.calendar.posts.map((post) => `<div class="admin-item"><div class="admin-item-main"><strong>${esc(t('admin.dayLabel', { day: post.day }))} · ${esc(post.title)}</strong><small>${post.status === 'approved' ? 'Approved by client' : post.status === 'change_requested' ? 'Unapproved — change requested' : 'Unapproved — waiting for client'}${post.status === 'change_requested' && post.client_comment ? ` · ${esc(post.client_comment)}` : ''}</small></div><div class="admin-item-actions">${parsePostVideo(post)?.url ? `<span class="chip chip-green" title="Delivered video uploaded">Video</span>` : ''}${parseClientVideo(post)?.url ? `<span class="chip chip-cyan" title="Client uploaded a video">Client video</span>` : ''}<span class="chip ${post.status === 'approved' ? 'chip-green' : 'chip-amber'}">${post.status === 'approved' ? 'Approved' : 'Unapproved'}</span><button type="button" class="btn btn-outline btn-sm" data-action="edit-post" data-id="${esc(post.id)}">${esc(t('common.edit'))}</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-post" data-id="${esc(post.id)}">Delete</button></div></div>`).join('')}</div>` : `<div class="empty">${esc(t('calendar.noPosts'))}</div>`}
       </section>
       <section class="admin-section">
         <h2>${esc(t('admin.addReport'))}</h2>
@@ -2689,6 +2698,9 @@ function openPostModal(post = null) {
   const p = post || { day: 1, title: '', caption: '', image_url: '', instagram_caption: '', video_url: '', admin_note: '' };
   const video = parsePostVideo(p);
   const videoMeta = [video?.original_name, fileSize(video?.bytes)].filter(Boolean).join(' · ');
+  const clientVideo = parseClientVideo(p);
+  const clientVideoMeta = [clientVideo?.original_name, fileSize(clientVideo?.bytes)].filter(Boolean).join(' · ');
+  const clientVideoDownload = clientVideo?.url ? clientVideo.url.replace('/upload/', '/upload/fl_attachment/') : '';
   openModal(`
     <div class="modal-head"><div><h2>${post ? t('common.edit') : t('admin.addCalendar')}</h2></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
     <form class="admin-form" data-admin-form="save-post" data-id="${post ? esc(post.id) : ''}">
@@ -2715,6 +2727,15 @@ function openPostModal(post = null) {
         <video class="admin-video-preview" src="${esc(video.url)}" controls preload="metadata"></video>
         <small>${esc(videoMeta || 'Uploaded to Cloudinary')}</small>
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" name="remove_video" style="width:auto"> ${esc(t('admin.removeVideo'))}</label>
+      </div>` : ''}
+      ${clientVideo?.url ? `<div class="field">
+        <label>Client uploaded video</label>
+        <video class="admin-video-preview" src="${esc(clientVideo.url)}" controls preload="metadata"></video>
+        <small>${esc(clientVideoMeta || 'Uploaded by client')}</small>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <a class="btn btn-outline btn-sm" href="${esc(clientVideoDownload)}" target="_blank" rel="noopener" download>Download client video</a>
+          <a class="btn btn-ghost btn-sm" href="${esc(clientVideo.url)}" target="_blank" rel="noopener">Open original</a>
+        </div>
       </div>` : ''}
       <input type="hidden" name="admin_note" value="${esc(p.admin_note || '')}">
       <input type="hidden" name="video_url" value="${esc(video?.url || '')}">

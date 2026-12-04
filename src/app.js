@@ -1194,6 +1194,8 @@ async function loadSettings() {
     manager_display: publicSettings?.manager_display || 'Manager',
     upi_qr_url: privateSettings?.upi_qr_url || '',
     upi_id: privateSettings?.upi_id || '',
+    cloudinary_cloud_name: publicSettings?.cloudinary_cloud_name || '',
+    cloudinary_upload_preset: publicSettings?.cloudinary_upload_preset || '',
   };
 }
 
@@ -1610,11 +1612,65 @@ async function raiseQuery(form) {
   toast(t('query.sent'));
 }
 
+const parseClientVideo = (post) => (post?.client_video_url ? {
+  url: post.client_video_url,
+  public_id: post.client_video_public_id || null,
+  original_name: post.client_video_original_name || null,
+  bytes: post.client_video_bytes || null,
+  duration: post.client_video_duration || null,
+  uploaded_at: post.client_video_uploaded_at || null,
+} : null);
+
+async function uploadClientPostVideo(postId, file) {
+  const post = state.calendar.posts.find((item) => item.id === postId);
+  if (!post || !file) return;
+  const statusEl = document.getElementById('client-video-upload-status');
+  const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
+  try {
+    setStatus('Uploading video… 0%');
+    const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
+      setStatus(`Uploading video… ${Math.round(ratio * 100)}%`);
+    });
+    setStatus('Saving upload…');
+    const payload = {
+      p_post_id: postId,
+      p_video_url: uploaded.secure_url,
+      p_video_public_id: uploaded.public_id || null,
+      p_video_original_name: file.name || null,
+      p_video_bytes: uploaded.bytes || file.size || null,
+      p_video_duration: uploaded.duration || null,
+    };
+    let { error } = await db.rpc('client_upload_calendar_video', payload);
+    if (error) {
+      // Fallback: if RPC/migration not installed yet, try direct update (may fail under RLS) then show clear message.
+      const msg = /function .* does not exist|schema cache/i.test(error.message || '')
+        ? 'Upload saved to Cloudinary, but the portal needs Supabase migration 0013_client_calendar_video_upload.sql to finish saving it. Please ask ZS Tech to run it.'
+        : error.message;
+      throw new Error(msg);
+    }
+    post.client_video_url = payload.p_video_url;
+    post.client_video_public_id = payload.p_video_public_id;
+    post.client_video_original_name = payload.p_video_original_name;
+    post.client_video_bytes = payload.p_video_bytes;
+    post.client_video_duration = payload.p_video_duration;
+    post.client_video_uploaded_at = new Date().toISOString();
+    toast('Video uploaded. ZS Tech can now access it.');
+    openPostModal(postId);
+    renderCalendar();
+  } catch (error) {
+    console.error(error);
+    setStatus(error.message || 'Video upload failed.');
+    toast(error.message || 'Video upload failed.', 'error');
+  }
+}
+
 function openPostModal(postId) {
   const post = state.calendar.posts.find((item) => item.id === postId);
   if (!post) return;
   const video = parsePostVideo(post);
   const hasVideo = Boolean(video?.url);
+  const clientVideo = parseClientVideo(post);
+  const hasClientVideo = Boolean(clientVideo?.url);
   const status = post.status === 'approved'
     ? `<span class="chip chip-green">${esc(t('calendar.approved'))}</span>`
     : post.status === 'change_requested'
@@ -1627,8 +1683,13 @@ function openPostModal(postId) {
         <option value="approved" ${post.status === 'approved' ? 'selected' : ''}>${esc(t('calendar.approved'))}</option>
         <option value="unapproved" ${post.status !== 'approved' ? 'selected' : ''}>Unapproved</option>
       </select>
-      <button type="button" class="btn btn-outline" data-action="view-post-video" data-id="${esc(post.id)}" ${hasVideo ? '' : `disabled title="${esc(t('calendar.videoNotDelivered'))}"`}>${icon('play')} ${esc(t('calendar.viewVideo'))}</button>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:160px">
+        <button type="button" class="btn btn-outline" data-action="upload-post-video" data-id="${esc(post.id)}">${icon('upload') || icon('plus')} ${esc(hasClientVideo ? 'Replace upload' : 'Upload video')}</button>
+        <button type="button" class="btn btn-outline" data-action="view-post-video" data-id="${esc(post.id)}" ${hasVideo ? '' : `disabled title="${esc(t('calendar.videoNotDelivered'))}"`}>${icon('play')} ${esc(t('calendar.viewVideo'))}</button>
+      </div>
     </div>
+    <input type="file" id="client-video-input-${esc(post.id)}" accept="video/mp4,video/*" hidden>
+    <div id="client-video-upload-status" class="small muted" style="margin-top:8px">${hasClientVideo ? `Your upload: ${esc(clientVideo.original_name || 'Video uploaded')} ${clientVideo.bytes ? `· ${esc(fileSize(clientVideo.bytes))}` : ''}` : 'Upload your video here. The ZS Tech admin will receive it.'}</div>
     <small>${hasVideo ? esc(t('calendar.videoHint')) : `${esc(t('calendar.videoNotDelivered'))}.`} ${esc(t('calendar.decisionAnytime'))}</small>
   </div>`;
   openModal(`
@@ -1646,6 +1707,32 @@ function openPostModal(postId) {
   document.getElementById('post-decision')?.addEventListener('change', (event) => {
     const decision = event.target.value;
     approvePost(post.id, decision === 'approved' ? 'approved' : 'change_requested', decision === 'approved' ? '' : 'Client marked this post as unapproved.');
+  });
+}
+
+function uploadVideoToCloudinary(file, onProgress) {
+  const { cloudinary_cloud_name: cloud, cloudinary_upload_preset: preset } = state.settings;
+  if (!cloud || !preset) return Promise.reject(new Error('Upload is not configured yet. Please contact ZS Tech.'));
+  return new Promise((resolve, reject) => {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('upload_preset', preset);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/video/upload`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && typeof onProgress === 'function') onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) resolve(data);
+        else reject(new Error(data?.error?.message || 'Video upload failed.'));
+      } catch {
+        reject(new Error('Video upload failed.'));
+      }
+    };
+    xhr.send(body);
   });
 }
 
@@ -1918,6 +2005,20 @@ function handleClick(event) {
   if (action === 'view-post-video') {
     const post = state.calendar.posts.find((item) => item.id === actionEl.dataset.id);
     if (post) openVideoModal(post);
+    return;
+  }
+
+  if (action === 'upload-post-video') {
+    const id = actionEl.dataset.id;
+    const input = document.getElementById(`client-video-input-${id}`);
+    if (input) {
+      input.onchange = () => {
+        const file = input.files?.[0];
+        if (file) uploadClientPostVideo(id, file);
+        input.value = '';
+      };
+      input.click();
+    }
     return;
   }
 
