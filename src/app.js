@@ -1716,7 +1716,8 @@ async function uploadClientPostVideos(postId, files) {
 
   if (uploadedCount) {
     toast(`${uploadedCount} video${uploadedCount === 1 ? '' : 's'} uploaded. ZS Tech can now access ${uploadedCount === 1 ? 'it' : 'them'}.`);
-    openPostModal(postId);
+    const modalStillOpen = document.querySelector(`#post-decision[data-post-id="${postId}"]`);
+    if (modalStillOpen) openPostModal(postId);
     renderCalendar();
   }
 }
