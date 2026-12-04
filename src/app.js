@@ -1671,9 +1671,9 @@ async function uploadClientPostVideos(postId, files) {
       const file = queue[i];
       const overall = `${list.length + 1}/15`;
       try {
-        setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… 0% (${overall})`);
+        setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name} (${fileSize(file.size)})… 0% (${overall}) · Keep this screen open`);
         const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
-          setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… ${Math.round(ratio * 100)}% (${overall})`);
+          setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name} (${fileSize(file.size)})… ${Math.round(ratio * 100)}% (${overall}) · Keep this screen open`);
         });
         setStatus(`Saving ${file.name}…`);
         const payload = {
@@ -1705,7 +1705,9 @@ async function uploadClientPostVideos(postId, files) {
         uploadedCount += 1;
       } catch (error) {
         console.error(error);
-        toast(error.message || 'Video upload failed.', 'error');
+        const message = error.message || 'Video upload failed.';
+        setStatus(`${message} Tap Upload video to try again.`);
+        toast(message, 'error');
         break;
       }
     }
