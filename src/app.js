@@ -1732,8 +1732,21 @@ function openPostModal(postId) {
   openModal(`
     <div class="modal-head">
       <div><h2>${esc(post.title)}</h2><p>${esc(t('calendar.postTitle', { day: post.day }))}</p></div>
-      <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn btn-outline btn-sm" data-action="edit-post-title" data-id="${esc(post.id)}">${icon('edit')} Edit title</button>
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+      </div>
     </div>
+    <form id="post-title-edit" class="stack" data-form="save-post-title" data-id="${esc(post.id)}" hidden style="margin-bottom:14px">
+      <div class="field">
+        <label>${esc(t('admin.titleField'))}</label>
+        <input name="title" type="text" value="${esc(post.title || '')}" maxlength="120" required>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="submit" class="btn btn-primary btn-sm">${esc(t('common.save'))}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-post-title">${esc(t('common.cancel'))}</button>
+      </div>
+    </form>
     <div class="post-detail">
       ${post.image_url ? `<img src="${esc(post.image_url)}" alt="${esc(post.title)}">` : ''}
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${status}${hasVideo ? `<span class="chip chip-green">${icon('play')} ${esc(t('calendar.videoReady'))}</span>` : ''}</div>
@@ -1827,6 +1840,43 @@ async function copyPostCaption(post) {
     area.remove();
   }
   toast(t('calendar.captionCopied'));
+}
+
+async function savePostTitle(form) {
+  const postId = form?.dataset?.id;
+  const post = state.calendar.posts.find((item) => item.id === postId);
+  if (!post) return;
+  const submit = form.querySelector('button[type="submit"]');
+  const title = form.querySelector('[name="title"]')?.value?.trim() || '';
+  if (!title) {
+    toast('Title is required', 'error');
+    return;
+  }
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = t('common.loading');
+  }
+  const instagramCaption = parsePostVideo(post)?.instagram_caption || post.instagram_caption || null;
+  const { error } = await db.rpc('client_update_calendar_post', {
+    p_post_id: postId,
+    p_title: title,
+    p_instagram_caption: instagramCaption,
+  });
+  if (error) {
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = t('common.save');
+    }
+    const msg = /function .* does not exist|schema cache/i.test(error.message || '')
+      ? 'Please run Supabase migration 0011_client_calendar_post_edit.sql, then try again.'
+      : error.message;
+    toast(msg, 'error');
+    return;
+  }
+  post.title = title;
+  toast(t('admin.saved'));
+  openPostModal(postId);
+  renderCalendar();
 }
 
 async function savePostVideoMeta(form) {
@@ -2071,6 +2121,18 @@ function handleClick(event) {
     return;
   }
 
+  if (action === 'edit-post-title') {
+    const form = document.getElementById('post-title-edit');
+    form?.removeAttribute('hidden');
+    form?.querySelector('input[name="title"]')?.focus();
+    return;
+  }
+
+  if (action === 'cancel-post-title') {
+    document.getElementById('post-title-edit')?.setAttribute('hidden', '');
+    return;
+  }
+
   if (action === 'edit-post-video-meta') {
     document.getElementById('video-caption-view')?.setAttribute('hidden', '');
     document.getElementById('video-caption-edit')?.removeAttribute('hidden');
@@ -2167,6 +2229,11 @@ function handleSubmit(event) {
 
   if (type === 'feedback') {
     submitFeedback(form);
+    return;
+  }
+
+  if (type === 'save-post-title') {
+    savePostTitle(form);
     return;
   }
 
