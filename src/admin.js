@@ -305,29 +305,20 @@ function closeModal() {
   overlay.innerHTML = '';
 }
 
-async function downloadClientVideo(url, name) {
+function downloadClientVideo(url, name) {
   if (!url) return;
   const filename = String(name || 'client-video.mp4').replace(/[\\/:*?"<>|]/g, '_');
   const base = filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_') || 'client-video';
   const downloadUrl = url.includes('/upload/')
     ? url.replace('/upload/', `/upload/fl_attachment:${encodeURIComponent(base)}/`)
     : url;
-  try {
-    const res = await fetch(downloadUrl);
-    if (!res.ok) throw new Error('Download failed');
-    const blob = await res.blob();
-    const a = document.createElement('a');
-    const obj = URL.createObjectURL(blob);
-    a.href = obj;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(obj), 4000);
-    toast('Download started');
-  } catch {
-    window.open(downloadUrl, '_blank', 'noopener');
-  }
+  const a = document.createElement('a');
+  a.href = downloadUrl;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 function openModal(html) {
