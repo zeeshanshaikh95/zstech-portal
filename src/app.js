@@ -1635,9 +1635,15 @@ const parseClientVideo = (post) => (post?.client_video_url ? {
   uploaded_at: post.client_video_uploaded_at || null,
 } : null);
 
+let clientVideoUploading = false;
+
 async function uploadClientPostVideos(postId, files) {
   const post = state.calendar.posts.find((item) => item.id === postId);
   if (!post || !files.length) return;
+  if (clientVideoUploading) {
+    toast('An upload is already in progress. Please wait for it to finish.', 'error');
+    return;
+  }
   const statusEl = document.getElementById('client-video-upload-status');
   const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
   const list = (state.calendar.clientVideos[postId] ||= []);
@@ -1646,51 +1652,66 @@ async function uploadClientPostVideos(postId, files) {
     toast('Maximum 15 videos allowed for this post.', 'error');
     return;
   }
-  const queue = files.slice(0, remaining);
-  if (files.length > remaining) toast(`Only ${remaining} more video${remaining === 1 ? '' : 's'} can be uploaded (max 15).`, 'error');
+  const uniqueFiles = files.filter((file) => {
+    const duplicate = list.some((video) => video.video_original_name === (file.name || null)
+      && Number(video.video_bytes) === Number(file.size));
+    if (duplicate) toast(`${file.name} is already uploaded for this post.`, 'error');
+    return !duplicate;
+  });
+  const queue = uniqueFiles.slice(0, remaining);
+  if (!queue.length) return;
+  if (uniqueFiles.length > remaining) toast(`Only ${remaining} more video${remaining === 1 ? '' : 's'} can be uploaded (max 15).`, 'error');
 
+  clientVideoUploading = true;
+  const uploadButton = document.querySelector('[data-action="upload-post-video"]');
+  if (uploadButton) uploadButton.disabled = true;
   let uploadedCount = 0;
-  for (let i = 0; i < queue.length; i += 1) {
-    const file = queue[i];
-    const overall = `${list.length + 1}/15`;
-    try {
-      setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… 0% (${overall})`);
-      const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
-        setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… ${Math.round(ratio * 100)}% (${overall})`);
-      });
-      setStatus(`Saving ${file.name}…`);
-      const payload = {
-        p_post_id: postId,
-        p_video_url: uploaded.secure_url,
-        p_video_public_id: uploaded.public_id || null,
-        p_video_original_name: file.name || null,
-        p_video_bytes: uploaded.bytes || file.size || null,
-        p_video_duration: uploaded.duration || null,
-      };
-      const { error } = await db.rpc('client_upload_calendar_video', payload);
-      if (error) {
-        const msg = /function .* does not exist|schema cache|relation .* does not exist/i.test(error.message || '')
-          ? 'Upload saved to Cloudinary, but the portal needs Supabase migration 0014_client_calendar_video_uploads.sql to finish saving it. Please ask ZS Tech to run it.'
-          : error.message;
-        throw new Error(msg);
+  try {
+    for (let i = 0; i < queue.length; i += 1) {
+      const file = queue[i];
+      const overall = `${list.length + 1}/15`;
+      try {
+        setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… 0% (${overall})`);
+        const uploaded = await uploadVideoToCloudinary(file, (ratio) => {
+          setStatus(`Uploading ${i + 1}/${queue.length}: ${file.name}… ${Math.round(ratio * 100)}% (${overall})`);
+        });
+        setStatus(`Saving ${file.name}…`);
+        const payload = {
+          p_post_id: postId,
+          p_video_url: uploaded.secure_url,
+          p_video_public_id: uploaded.public_id || null,
+          p_video_original_name: file.name || null,
+          p_video_bytes: uploaded.bytes || file.size || null,
+          p_video_duration: uploaded.duration || null,
+        };
+        const { error } = await db.rpc('client_upload_calendar_video', payload);
+        if (error) {
+          const msg = /function .* does not exist|schema cache|relation .* does not exist/i.test(error.message || '')
+            ? 'Upload saved to Cloudinary, but the portal needs Supabase migration 0014_client_calendar_video_uploads.sql to finish saving it. Please ask ZS Tech to run it.'
+            : error.message;
+          throw new Error(msg);
+        }
+        list.push({
+          id: `local-${Date.now()}-${i}`,
+          post_id: postId,
+          client_id: state.session.user.id,
+          video_url: payload.p_video_url,
+          video_public_id: payload.p_video_public_id,
+          video_original_name: payload.p_video_original_name,
+          video_bytes: payload.p_video_bytes,
+          video_duration: payload.p_video_duration,
+          created_at: new Date().toISOString(),
+        });
+        uploadedCount += 1;
+      } catch (error) {
+        console.error(error);
+        toast(error.message || 'Video upload failed.', 'error');
+        break;
       }
-      list.push({
-        id: `local-${Date.now()}-${i}`,
-        post_id: postId,
-        client_id: state.session.user.id,
-        video_url: payload.p_video_url,
-        video_public_id: payload.p_video_public_id,
-        video_original_name: payload.p_video_original_name,
-        video_bytes: payload.p_video_bytes,
-        video_duration: payload.p_video_duration,
-        created_at: new Date().toISOString(),
-      });
-      uploadedCount += 1;
-    } catch (error) {
-      console.error(error);
-      toast(error.message || 'Video upload failed.', 'error');
-      break;
     }
+  } finally {
+    clientVideoUploading = false;
+    if (uploadButton?.isConnected) uploadButton.disabled = false;
   }
 
   if (uploadedCount) {
@@ -1725,7 +1746,7 @@ function openPostModal(postId) {
       </div>
     </div>
     <input type="file" id="client-video-input-${esc(post.id)}" accept="video/mp4,video/*" multiple hidden>
-    <div id="client-video-upload-status" class="small muted" style="margin-top:8px">${clientVideoCount ? `${clientVideoCount}/15 video${clientVideoCount === 1 ? '' : 's'} uploaded for ZS Tech.` : 'Upload your videos here (up to 15). The ZS Tech admin will receive them.'}</div>
+    <div id="client-video-upload-status" class="small muted" style="margin-top:8px">${clientVideoCount ? `${clientVideoCount}/15 video${clientVideoCount === 1 ? '' : 's'} uploaded for ZS Tech.` : 'Upload your videos here (up to 15). Keep this screen open until the upload finishes.'}</div>
     ${clientVideos.length ? `<div class="stack" style="margin-top:10px">${clientVideos.map((v, i) => `<div class="admin-item" style="padding:10px 12px"><div class="admin-item-main"><strong style="font-size:14px">${esc(v.video_original_name || `Video ${i + 1}`)}</strong><span>${esc(fileSize(v.video_bytes))}${v.created_at ? ` · ${esc(new Date(v.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}` : ''}</span></div></div>`).join('')}</div>` : ''}
     <small>${hasVideo ? esc(t('calendar.videoHint')) : `${esc(t('calendar.videoNotDelivered'))}.`} ${esc(t('calendar.decisionAnytime'))}</small>
   </div>`;
@@ -1760,30 +1781,88 @@ function openPostModal(postId) {
   });
 }
 
-function uploadVideoToCloudinary(file, onProgress) {
-  const { cloudinary_cloud_name: cloud, cloudinary_upload_preset: preset } = state.settings;
-  if (!cloud || !preset) return Promise.reject(new Error('Upload is not configured yet. Please contact ZS Tech.'));
+function uploadCloudinaryChunk({ endpoint, preset, blob, start, end, total, uploadId, onProgress }) {
   return new Promise((resolve, reject) => {
     const body = new FormData();
-    body.append('file', file);
+    body.append('file', blob);
     body.append('upload_preset', preset);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/video/upload`);
+    xhr.open('POST', endpoint);
+    xhr.timeout = 10 * 60 * 1000;
+    if (uploadId) {
+      xhr.setRequestHeader('X-Unique-Upload-Id', uploadId);
+      xhr.setRequestHeader('Content-Range', `bytes ${start}-${end - 1}/${total}`);
+    }
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && typeof onProgress === 'function') onProgress(event.loaded / event.total);
+      if (event.lengthComputable && typeof onProgress === 'function') onProgress(event.loaded);
     };
     xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+    xhr.ontimeout = () => reject(new Error('Upload timed out. Please check your connection and try again.'));
+    xhr.onabort = () => reject(new Error('Upload cancelled.'));
     xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText || '{}');
-        if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) resolve(data);
-        else reject(new Error(data?.error?.message || 'Video upload failed.'));
-      } catch {
-        reject(new Error('Video upload failed.'));
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch { /* non-JSON response */ }
+      if (xhr.status >= 200 && xhr.status < 300 && (data.secure_url || data.done === false)) {
+        resolve(data);
+      } else {
+        reject(new Error(data?.error?.message || `Upload failed (${xhr.status}).`));
       }
     };
     xhr.send(body);
   });
+}
+
+function uploadVideoToCloudinary(file, onProgress) {
+  const { cloudinary_cloud_name: cloud, cloudinary_upload_preset: preset } = state.settings;
+  if (!cloud || !preset) return Promise.reject(new Error('Upload is not configured yet. Please contact ZS Tech.'));
+  if (!file || !file.size) return Promise.reject(new Error('This file is empty. Please choose a different video.'));
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/video/upload`;
+  const chunkSize = 6 * 1024 * 1024;
+  const total = file.size;
+
+  if (total <= chunkSize) {
+    return uploadCloudinaryChunk({ endpoint, preset, blob: file, start: 0, end: total, total, uploadId: null, onProgress });
+  }
+
+  const uploadId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : `zs-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return (async () => {
+    let offset = 0;
+    let final = null;
+    while (offset < total) {
+      const end = Math.min(offset + chunkSize, total);
+      let attempt = 0;
+      while (true) {
+        try {
+          const result = await uploadCloudinaryChunk({
+            endpoint,
+            preset,
+            blob: file.slice(offset, end),
+            start: offset,
+            end,
+            total,
+            uploadId,
+            onProgress: (loaded) => {
+              if (typeof onProgress === 'function') onProgress(Math.min(total, offset + loaded) / total);
+            },
+          });
+          if (result?.done === false) break;
+          final = result;
+          break;
+        } catch (error) {
+          attempt += 1;
+          if (attempt >= 3) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+        }
+      }
+      offset = end;
+      if (typeof onProgress === 'function') onProgress(offset / total);
+      if (final) return final;
+    }
+    throw new Error('Video upload did not finish. Please try again.');
+  })();
 }
 
 function postVideoFilename(post) {
