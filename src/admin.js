@@ -305,6 +305,31 @@ function closeModal() {
   overlay.innerHTML = '';
 }
 
+async function downloadClientVideo(url, name) {
+  if (!url) return;
+  const filename = String(name || 'client-video.mp4').replace(/[\\/:*?"<>|]/g, '_');
+  const base = filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_') || 'client-video';
+  const downloadUrl = url.includes('/upload/')
+    ? url.replace('/upload/', `/upload/fl_attachment:${encodeURIComponent(base)}/`)
+    : url;
+  try {
+    const res = await fetch(downloadUrl);
+    if (!res.ok) throw new Error('Download failed');
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    const obj = URL.createObjectURL(blob);
+    a.href = obj;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(obj), 4000);
+    toast('Download started');
+  } catch {
+    window.open(downloadUrl, '_blank', 'noopener');
+  }
+}
+
 function openModal(html) {
   overlay.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
   const backdrop = overlay.querySelector('.modal-backdrop');
@@ -2745,12 +2770,12 @@ function openPostModal(post = null) {
         <div class="stack" style="gap:12px">
           ${clientVideos.map((cv, i) => {
             const meta = [cv.video_original_name || `Video ${i + 1}`, fileSize(cv.video_bytes)].filter(Boolean).join(' · ');
-            const download = cv.url ? cv.url.replace('/upload/', '/upload/fl_attachment/') : '';
+            const safeName = esc(cv.video_original_name || `client-video-${i + 1}.mp4`);
             return `<div style="border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px">
-              <video class="admin-video-preview" src="${esc(cv.url)}" controls preload="metadata"></video>
+              <video class="admin-video-preview" src="${esc(cv.url)}" controls playsinline preload="metadata"></video>
               <small>${esc(meta || 'Uploaded by client')}</small>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-                <a class="btn btn-outline btn-sm" href="${esc(download)}" target="_blank" rel="noopener" download>Download</a>
+                <button type="button" class="btn btn-outline btn-sm" data-action="download-client-video" data-url="${esc(cv.url)}" data-name="${safeName}">Download</button>
                 <a class="btn btn-ghost btn-sm" href="${esc(cv.url)}" target="_blank" rel="noopener">Open original</a>
               </div>
             </div>`;
@@ -2811,6 +2836,7 @@ function handleClick(event) {
   if (action === 'notifications') { requestNotifications(); return; }
   if (action === 'close-modal') { closeModal(); return; }
   if (action === 'confirm-run') { const callback = confirmCallback; confirmCallback = null; closeModal(); callback?.(); return; }
+  if (action === 'download-client-video') { downloadClientVideo(actionEl.dataset.url, actionEl.dataset.name); return; }
   if (action === 'pick-client') { state.clientId = actionEl.dataset.client; navigate(actionEl.dataset.view); return; }
   if (action === 'open-thread') { state.chatClientId = actionEl.dataset.client; navigate('chat'); return; }
 
