@@ -3105,3 +3105,133 @@ html[data-theme="light"] .btn-outline {
     width: 100%;
   }
 }
+
+/* ---------- leads desk (caller role) ---------- */
+
+.caller-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.caller-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.caller-card:hover {
+  border-color: rgba(124, 232, 255, 0.35);
+  transform: translateY(-2px);
+}
+
+.caller-card.is-due {
+  border-color: rgba(245, 183, 73, 0.45);
+}
+
+.caller-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.caller-card-name {
+  min-width: 0;
+}
+
+.caller-card-name strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.caller-card-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.caller-card-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.caller-card-contact a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.caller-card-contact a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.caller-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.caller-due {
+  color: #f5b749;
+}
+
+.caller-contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+
+.caller-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.caller-facts dt {
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.caller-facts dd {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+}
+
+.caller-note-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+@media (max-width: 640px) {
+  .caller-grid {
+    grid-template-columns: 1fr;
+  }
+}

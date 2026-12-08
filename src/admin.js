@@ -97,11 +97,14 @@ const state = {
   },
   notifChannel: null,
   chatChannel: null,
+  leadsChannel: null,
   notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   chatbot: null,
 };
 
 let loggedSessionId = '';
+
+const isCaller = () => state.profile?.role === 'caller';
 
 const deviceName = () => {
   let name = localStorage.getItem('zs-admin-device');
@@ -346,7 +349,7 @@ function topActions() {
   return `
     ${langToggle()}
     <button type="button" class="icon-btn" data-action="theme" aria-label="${esc(t('common.theme'))}" title="${esc(t('common.theme'))}">${icon(theme === 'light' ? 'moon' : 'sun')}</button>
-    <button type="button" class="icon-btn" data-action="notifications" aria-label="${esc(t('admin.enableNotifications'))}" title="${esc(t('admin.enableNotifications'))}">${icon('bell')}</button>
+    ${isCaller() ? '' : `<button type="button" class="icon-btn" data-action="notifications" aria-label="${esc(t('admin.enableNotifications'))}" title="${esc(t('admin.enableNotifications'))}">${icon('bell')}</button>`}
     <button type="button" class="icon-btn" data-action="logout" aria-label="${esc(t('common.logout'))}" title="${esc(t('common.logout'))}">${icon('logout')}</button>
   `;
 }
@@ -373,6 +376,9 @@ function renderLogin() {
 }
 
 function navItems() {
+  if (isCaller()) {
+    return [['leads', 'team', 'admin.leads']];
+  }
   return [
     ['overview', 'chart', 'admin.dashboard'],
     ['clients', 'users', 'admin.clients'],
@@ -399,7 +405,7 @@ function renderShell() {
   $app.innerHTML = `
     <div class="admin-shell">
       <aside class="admin-sidebar">
-        <div class="admin-brand"><img src="/assets/logo-mark.png" alt="ZS Tech logo"><div><strong>ZS Tech</strong><small>Admin panel</small></div></div>
+        <div class="admin-brand"><img src="/assets/logo-mark.png" alt="ZS Tech logo"><div><strong>ZS Tech</strong><small>${isCaller() ? 'Leads desk' : 'Admin panel'}</small></div></div>
         <nav class="admin-nav">
           ${navItems().map(([view, ico, label]) => `<button type="button" class="${state.view === view ? 'active' : ''}" data-action="nav" data-view="${view}">${icon(ico)} ${esc(t(label))}</button>`).join('')}
         </nav>
@@ -410,8 +416,8 @@ function renderShell() {
       <main class="admin-main">
         <div class="admin-top">
           <div>
-            <h1>${esc(t(`admin.${state.view === 'overview' ? 'dashboard' : state.view}`))}</h1>
-            <p>${esc(state.profile?.full_name || 'ZS Tech')} · ${esc(t('admin.title'))}</p>
+            <h1>${isCaller() ? 'Leads' : esc(t(`admin.${state.view === 'overview' ? 'dashboard' : state.view}`))}</h1>
+            <p>${esc(state.profile?.full_name || 'ZS Tech')} · ${isCaller() ? 'Leads desk' : esc(t('admin.title'))}</p>
           </div>
           <div class="top-actions">${topActions()}</div>
         </div>
@@ -423,6 +429,7 @@ function renderShell() {
 
 function renderAdminView() {
   if (state.loading) return `<div class="empty">${esc(t('common.loading'))}</div>`;
+  if (isCaller()) return renderCallerLeads();
   switch (state.view) {
     case 'clients': return renderClients();
     case 'client': return renderClientDetail();
@@ -685,6 +692,133 @@ function renderLeads() {
       ${leads.length ? `<div class="admin-table-wrap" style="margin-top:14px"><table class="admin-table"><thead><tr><th>Company</th><th>Contact</th><th>Services</th><th>Quote</th><th>Status</th><th>Follow up</th><th></th></tr></thead><tbody>${leads.map((lead) => `<tr><td><strong>${esc(lead.company)}</strong><br><small>${esc(lead.source)}</small></td><td>${esc(lead.contact_name || '—')}<br><small>${esc(lead.phone || lead.email || '')}</small></td><td>${esc((lead.services || []).join(' + '))}</td><td>${esc(quoteText(lead))}</td><td><span class="chip ${lead.status === 'won' ? 'chip-green' : lead.status === 'lost' ? 'chip-red' : lead.status === 'new' ? 'chip-amber' : ''}">${esc(label(lead.status))}</span></td><td>${esc(shortDate(lead.follow_up) || '—')}</td><td><div class="admin-item-actions">${lead.phone ? `<a class="btn btn-ghost btn-sm" href="https://wa.me/${esc(String(lead.phone).replace(/\D/g, ''))}?text=${encodeURIComponent(`Hi ${lead.contact_name || lead.company}, this is ZS Tech.`)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}<button type="button" class="btn btn-outline btn-sm" data-action="edit-lead" data-id="${esc(lead.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm danger" data-action="delete-lead" data-id="${esc(lead.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty" style="margin-top:14px">No leads match this filter.</div>`}
     </section>
   `;
+}
+
+// ---------- leads desk (caller role) ----------
+
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const leadChipClass = (status) => (status === 'won' ? 'chip-green' : status === 'lost' ? 'chip-red' : status === 'new' ? 'chip-amber' : '');
+const telHref = (phone) => `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
+const waHref = (lead) => `https://wa.me/${String(lead.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${lead.contact_name || lead.company}, this is ZS Tech.`)}`;
+
+function callerStats() {
+  const open = state.leads.filter((lead) => !['won', 'lost'].includes(lead.status));
+  return {
+    all: state.leads.length,
+    open: open.length,
+    due: open.filter((lead) => lead.follow_up && lead.follow_up <= todayStr()).length,
+    won: state.leads.filter((lead) => lead.status === 'won').length,
+  };
+}
+
+function callerLeads() {
+  const order = { new: 0, contacted: 1, qualified: 2, proposal: 3, won: 4, lost: 5 };
+  return filteredLeads().slice().sort((a, b) => {
+    const oa = order[a.status] ?? 9;
+    const ob = order[b.status] ?? 9;
+    if (oa !== ob) return oa - ob;
+    const fa = a.follow_up || '9999-99-99';
+    const fb = b.follow_up || '9999-99-99';
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    return String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''));
+  });
+}
+
+function callerLeadCard(lead) {
+  const due = lead.follow_up && lead.follow_up <= todayStr() && !['won', 'lost'].includes(lead.status);
+  return `
+    <article class="caller-card${due ? ' is-due' : ''}">
+      <div class="caller-card-top">
+        <div class="caller-card-name"><strong>${esc(lead.company)}</strong><small>${esc([lead.contact_name, lead.source].filter(Boolean).join(' · '))}</small></div>
+        <span class="chip ${leadChipClass(lead.status)}">${esc(label(lead.status))}</span>
+      </div>
+      <div class="caller-card-contact">
+        ${lead.phone ? `<a href="${esc(telHref(lead.phone))}">${esc(lead.phone)}</a>` : '<span class="muted">No phone</span>'}
+        ${lead.email ? `<a href="mailto:${esc(lead.email)}">${esc(lead.email)}</a>` : ''}
+      </div>
+      <p class="small muted" style="margin:10px 0 0">${esc((lead.services || []).join(' + ') || 'No services')}${Number(lead.budget) ? ` · ${esc(money(lead.budget))}` : ''}</p>
+      <div class="caller-card-foot">
+        <span class="small ${due ? 'caller-due' : 'muted'}">${lead.follow_up ? `Follow up ${esc(shortDate(lead.follow_up))}` : 'No follow-up set'}</span>
+        <div class="admin-item-actions">
+          ${lead.phone ? `<a class="btn btn-ghost btn-sm" href="${esc(waHref(lead))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+          ${lead.phone ? `<a class="btn btn-ghost btn-sm" href="${esc(telHref(lead.phone))}">Call</a>` : ''}
+          <button type="button" class="btn btn-outline btn-sm" data-action="caller-lead" data-id="${esc(lead.id)}">Open</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderCallerLeads() {
+  const stats = callerStats();
+  const leads = callerLeads();
+  return `
+    <section class="admin-section" style="margin-top:0">
+      <div class="admin-grid admin-grid--stats">
+        <div class="admin-stat"><span>All leads</span><strong>${stats.all}</strong></div>
+        <div class="admin-stat"><span>In progress</span><strong>${stats.open}</strong></div>
+        <div class="admin-stat"><span>Follow-up due</span><strong class="${stats.due ? 'stat-amber' : ''}">${stats.due}</strong></div>
+        <div class="admin-stat"><span>Won</span><strong>${stats.won}</strong></div>
+      </div>
+      <div class="filter-bar" style="margin-top:18px">
+        <input type="search" placeholder="Search company, contact, phone" value="${esc(state.filters.leads.search)}" data-admin-filter="leads.search">
+        <select data-admin-filter="leads.status"><option value="all">All statuses</option>${options(LEAD_STATUSES, state.filters.leads.status)}</select>
+      </div>
+      ${leads.length ? `<div class="caller-grid">${leads.map(callerLeadCard).join('')}</div>` : `<div class="empty" style="margin-top:14px">No leads match this filter.</div>`}
+    </section>
+  `;
+}
+
+function openCallerLeadModal(lead) {
+  if (!lead) return;
+  openModal(`
+    <div class="modal-head"><div><h2>${esc(lead.company)}</h2><p>${esc([lead.contact_name, lead.source].filter(Boolean).join(' · ') || 'Lead')}</p></div><button type="button" class="modal-close" data-action="close-modal">${icon('close')}</button></div>
+    <div class="caller-contact-row">
+      ${lead.phone ? `<a class="btn btn-outline btn-sm" href="${esc(telHref(lead.phone))}">Call ${esc(lead.phone)}</a>` : ''}
+      ${lead.phone ? `<a class="btn btn-ghost btn-sm" href="${esc(waHref(lead))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+      ${lead.email ? `<a class="btn btn-ghost btn-sm" href="mailto:${esc(lead.email)}">${esc(lead.email)}</a>` : ''}
+    </div>
+    <dl class="caller-facts">
+      <div><dt>Services</dt><dd>${esc((lead.services || []).join(' + ') || 'None')}</dd></div>
+      <div><dt>Quote</dt><dd>${Number(lead.budget) ? esc(money(lead.budget)) : 'Not set'}</dd></div>
+      <div><dt>Added</dt><dd>${esc(shortDate(lead.created_at) || '-')}</dd></div>
+      <div><dt>Updated</dt><dd>${esc(shortDate(lead.updated_at) || '-')}</dd></div>
+    </dl>
+    <form class="admin-form" data-admin-form="save-caller-lead" data-id="${esc(lead.id)}">
+      <div class="form-row">
+        <div class="field"><label>Status</label><select name="status">${options(LEAD_STATUSES, lead.status)}</select></div>
+        <div class="field"><label>Follow-up date</label><input name="follow_up" type="date" value="${esc(lead.follow_up || '')}"></div>
+      </div>
+      <div class="field"><label>Call notes</label><textarea name="notes" rows="5" placeholder="What happened on the call?">${esc(lead.notes || '')}</textarea></div>
+      <div class="caller-note-quick">
+        ${['No answer', 'Callback later', 'Not interested', 'Interested - send quote'].map((note) => `<button type="button" class="btn btn-ghost btn-sm" data-action="caller-append-note" data-note="${esc(note)}">${esc(note)}</button>`).join('')}
+      </div>
+      <div class="admin-item-actions" style="justify-content:flex-end">
+        <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save lead</button>
+      </div>
+    </form>
+  `);
+}
+
+async function saveCallerLeadForm(form, id) {
+  const payload = {
+    status: form.querySelector('[name="status"]').value,
+    follow_up: form.querySelector('[name="follow_up"]').value || null,
+    notes: form.querySelector('[name="notes"]').value.trim() || null,
+  };
+  try {
+    await updateLead(id, payload);
+    closeModal();
+    toast('Lead updated');
+    renderShell();
+  } catch (error) {
+    toast(error.message, 'error');
+  }
 }
 
 function filteredProjects() {
@@ -1403,7 +1537,8 @@ async function loadView(view) {
     await Promise.all([loadClients(), loadProjects(), loadInvoices(''), loadSettings()]);
     await loadServices(state.clientId);
   } else if (view === 'leads') {
-    await Promise.all([loadLeads(), loadSettings()]);
+    if (isCaller()) await loadLeads();
+    else await Promise.all([loadLeads(), loadSettings()]);
   } else if (view === 'projects') {
     await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices(''), loadAllServices()]);
   } else if (view === 'services') {
@@ -1444,6 +1579,7 @@ async function loadView(view) {
 }
 
 async function navigate(view, options = {}) {
+  if (isCaller() && view !== 'leads') view = 'leads';
   if (options.clientId) state.clientId = options.clientId;
   state.view = view;
   state.loading = true;
@@ -1523,7 +1659,7 @@ async function handleSession(session) {
   }
   state.session = session;
   const { data: profile, error } = await db.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-  if (error || !profile || profile.role !== 'admin') {
+  if (error || !profile || !['admin', 'caller'].includes(profile.role)) {
     await db.auth.signOut();
     state.loginError = t('admin.wrongDoor');
     renderLogin();
@@ -1531,14 +1667,20 @@ async function handleSession(session) {
   }
   state.profile = profile;
   applyPreferences();
-  await loadSettings();
-  renderShell();
   if (session.access_token && session.access_token !== loggedSessionId) {
     loggedSessionId = session.access_token;
     await recordLoginEvent('success');
   }
+  if (profile.role === 'caller') {
+    await navigate('leads');
+    subscribeLeadsLive();
+    return;
+  }
+  await loadSettings();
+  renderShell();
   await navigate('overview');
   subscribeAdminNotifications();
+  subscribeLeadsLive();
   if (!state.chatbot) {
     state.chatbot = initChatbot({
       isAuthed: () => Boolean(state.session),
@@ -1617,6 +1759,27 @@ function subscribeAdminNotifications() {
       }
       toast(t('admin.newMessage', { name }));
       await loadChatThreads();
+    })
+    .subscribe();
+}
+
+function subscribeLeadsLive() {
+  if (!db || state.leadsChannel) return;
+  let timer = null;
+  state.leadsChannel = db
+    .channel('leads-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          await loadLeads();
+          const active = document.activeElement;
+          const typing = active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+          if (state.view === 'leads' && !typing && !document.querySelector('.modal-backdrop')) renderShell();
+        } catch (error) {
+          console.warn('Could not refresh leads', error);
+        }
+      }, 350);
     })
     .subscribe();
 }
@@ -2808,6 +2971,20 @@ function handleClick(event) {
     navigate(actionEl.dataset.view);
     return;
   }
+  if (action === 'caller-lead') {
+    openCallerLeadModal(state.leads.find((lead) => lead.id === actionEl.dataset.id));
+    return;
+  }
+  if (action === 'caller-append-note') {
+    const area = overlay.querySelector('textarea[name="notes"]');
+    if (area) {
+      const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const entry = `[${stamp}] ${actionEl.dataset.note}`;
+      area.value = area.value.trim() ? `${area.value.trim()}\n${entry}` : entry;
+      area.focus();
+    }
+    return;
+  }
   if (action === 'logout') {
     recordLoginEvent('signout').finally(() => db.auth.signOut());
     return;
@@ -3311,6 +3488,7 @@ function handleSubmit(event) {
   if (type === 'create-client') { createClientFromForm(form); return; }
   if (type === 'save-client') { saveClientForm(form, form.dataset.id); return; }
   if (type === 'save-lead') { saveLeadForm(form, form.dataset.id); return; }
+  if (type === 'save-caller-lead') { saveCallerLeadForm(form, form.dataset.id); return; }
   if (type === 'save-project') { saveProjectForm(form, form.dataset.id); return; }
   if (type === 'save-social') { saveSocialForm(form, form.dataset.id); return; }
   if (type === 'save-content') { saveContentForm(form, form.dataset.id); return; }

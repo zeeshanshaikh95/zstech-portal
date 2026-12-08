@@ -23,6 +23,7 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - `supabase/migrations/0012_security_hardening.sql` - hardens profile-field protection, private settings access, and signup metadata handling
 - `supabase/migrations/0013_client_calendar_video_upload.sql` - legacy single client-upload columns (superseded by 0014)
 - `supabase/migrations/0014_client_calendar_video_uploads.sql` - lets clients upload multiple calendar videos (max 15 per post) for admin review/download
+- `supabase/migrations/0015_caller_role.sql` - adds the `caller` role: leads-only access, with updates limited to status, follow-up date and notes
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
@@ -49,6 +50,20 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - Security: device name, session expiry, login events, failed attempts on this device, sign out other devices, 2FA guidance, send a client password reset email, set a temporary client password, and log a client out of every device
 - Settings: business, GSTIN, invoice prefix/number, bank details, terms, quote pricing, Postiz URL, WhatsApp, Cloudinary (UPI QR) and UPI QR
 - “Ask admin” bot: local rules only, confirms before saving, undo, clear chat and an Open link after each record is created
+
+## Leads desk (caller role)
+
+A second role, `caller`, is made for someone who only calls leads. After signing in at `/admin/` they get a leads-only workspace: lead cards with call / WhatsApp / email buttons, a "follow-up due" count, search and status filters, and one lead form where they can change **status**, **follow-up date** and **call notes** (with quick note buttons). They cannot open any other admin section, create or delete leads, or edit company, phone, email, services, quote or budget.
+
+The admin sees their changes in the normal Leads section; both panels refresh live through Supabase Realtime.
+
+To give someone this access:
+
+1. Run `0015_caller_role.sql` in the Supabase SQL editor.
+2. Create the login in **Authentication → Users → Add user** (email + password).
+3. Open **Table editor → profiles**, find that user and set `role` to `caller`.
+
+The caller can now sign in at `https://my.zstech.space/admin/` and only the leads desk is available. Setting the role back to `client` or `admin` changes what they see on their next sign-in.
 
 ## 1. Create the Supabase project
 
