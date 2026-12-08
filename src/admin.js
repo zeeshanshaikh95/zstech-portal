@@ -98,6 +98,10 @@ const state = {
   notifChannel: null,
   chatChannel: null,
   leadsChannel: null,
+  teamChannel: null,
+  teamMessages: [],
+  teamCallers: [],
+  teamCallerId: '',
   notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   chatbot: null,
 };
@@ -377,12 +381,16 @@ function renderLogin() {
 
 function navItems() {
   if (isCaller()) {
-    return [['leads', 'team', 'admin.leads']];
+    return [
+      ['leads', 'team', 'admin.leads'],
+      ['messages', 'chat', 'admin.messages'],
+    ];
   }
   return [
     ['overview', 'chart', 'admin.dashboard'],
     ['clients', 'users', 'admin.clients'],
     ['leads', 'team', 'admin.leads'],
+    ['team-chat', 'chat', 'admin.teamChat'],
     ['projects', 'list', 'admin.projects'],
     ['services', 'list', 'admin.services'],
     ['calendar', 'calendar', 'admin.calendar'],
@@ -416,7 +424,7 @@ function renderShell() {
       <main class="admin-main">
         <div class="admin-top">
           <div>
-            <h1>${isCaller() ? 'Leads' : esc(t(`admin.${state.view === 'overview' ? 'dashboard' : state.view}`))}</h1>
+            <h1>${isCaller() ? (state.view === 'messages' ? 'Messages' : 'Leads') : esc(t(`admin.${state.view === 'overview' ? 'dashboard' : state.view}`))}</h1>
             <p>${esc(state.profile?.full_name || 'ZS Tech')} · ${isCaller() ? 'Leads desk' : esc(t('admin.title'))}</p>
           </div>
           <div class="top-actions">${topActions()}</div>
@@ -429,11 +437,12 @@ function renderShell() {
 
 function renderAdminView() {
   if (state.loading) return `<div class="empty">${esc(t('common.loading'))}</div>`;
-  if (isCaller()) return renderCallerLeads();
+  if (isCaller()) return state.view === 'messages' ? renderCallerMessages() : renderCallerLeads();
   switch (state.view) {
     case 'clients': return renderClients();
     case 'client': return renderClientDetail();
     case 'leads': return renderLeads();
+    case 'team-chat': return renderTeamChat();
     case 'projects': return renderProjects();
     case 'services': return renderServices();
     case 'calendar': return renderCalendarAdmin();
@@ -819,6 +828,129 @@ async function saveCallerLeadForm(form, id) {
   } catch (error) {
     toast(error.message, 'error');
   }
+}
+
+// ---------- direct messages between the caller and the admin ----------
+
+function teamBubble(message) {
+  const mine = isCaller() ? message.sender_role === 'caller' : message.sender_role === 'admin';
+  const who = message.sender_role === 'admin' ? 'Admin' : 'Caller';
+  return `<div class="msg ${mine ? 'client' : 'admin'}">${esc(message.body)}<small>${mine ? 'You' : who} · ${esc(dateTime(message.created_at))}</small></div>`;
+}
+
+function scrollTeamChat() {
+  const container = document.getElementById('admin-chat-messages');
+  if (container) container.scrollTop = container.scrollHeight;
+}
+
+function renderCallerMessages() {
+  return `
+    <section class="admin-section" style="margin-top:0">
+      <div class="caller-chat">
+        <div class="chat-head" style="padding:14px 16px"><h2>ZS Tech</h2><p>Message the admin directly.</p></div>
+        <div class="chat-messages" id="admin-chat-messages">
+          ${state.teamMessages.length ? state.teamMessages.map(teamBubble).join('') : `<div class="empty">No messages yet. Say hello.</div>`}
+        </div>
+        <form class="chat-form" data-admin-form="send-team-message">
+          <input name="body" type="text" placeholder="Write a message..." required maxlength="4000">
+          <button type="submit" class="btn btn-primary" aria-label="Send">${icon('send')}</button>
+        </form>
+      </div>
+    </section>
+  `;
+}
+
+function renderTeamChat() {
+  const caller = state.teamCallers.find((item) => item.id === state.teamCallerId) || null;
+  const messages = state.teamMessages.filter((message) => message.caller_id === state.teamCallerId);
+  return `
+    <div class="admin-chat">
+      <div class="admin-thread-list">
+        ${state.teamCallers.length ? state.teamCallers.map((item) => {
+          const list = state.teamMessages.filter((message) => message.caller_id === item.id);
+          const last = list[list.length - 1];
+          const unread = list.filter((message) => message.sender_role === 'caller' && !message.read_by_admin).length;
+          return `<button type="button" class="thread-item ${item.id === state.teamCallerId ? 'active' : ''}" data-action="open-team-thread" data-caller="${esc(item.id)}"><strong>${esc(item.full_name || item.email)} ${unread ? `<span class="thread-unread">${unread}</span>` : ''}</strong><small>${esc(last?.body || 'No messages yet')}</small></button>`;
+        }).join('') : `<div class="empty">No callers yet. Create one from the users list.</div>`}
+      </div>
+      <div class="admin-chat-panel">
+        ${caller ? `
+          <div class="chat-head" style="padding:14px 16px"><h2>${esc(caller.full_name || caller.email)}</h2><p>${esc(caller.email || '')} · caller</p></div>
+          <div class="chat-messages" id="admin-chat-messages" style="max-height:460px">
+            ${messages.length ? messages.map(teamBubble).join('') : `<div class="empty">No messages yet. Say hello.</div>`}
+          </div>
+          <form class="chat-form" data-admin-form="send-team-message">
+            <input name="body" type="text" placeholder="Message to the caller..." required maxlength="4000">
+            <button type="submit" class="btn btn-primary" aria-label="Send">${icon('send')}</button>
+          </form>
+        ` : `<div class="empty" style="margin:auto">Select a caller to chat.</div>`}
+      </div>
+    </div>
+  `;
+}
+
+async function loadTeamChat() {
+  const { data, error } = await db.from('team_messages').select('*').order('created_at', { ascending: true });
+  if (error) throw error;
+  state.teamMessages = data || [];
+  if (isCaller()) {
+    state.teamCallerId = state.profile.id;
+  } else {
+    const { data: callers, error: callerError } = await db.from('profiles').select('id, full_name, email').eq('role', 'caller');
+    if (callerError) throw callerError;
+    state.teamCallers = callers || [];
+    if (!state.teamCallers.some((item) => item.id === state.teamCallerId)) {
+      state.teamCallerId = state.teamCallers[0]?.id || '';
+    }
+  }
+  await markTeamMessagesRead();
+}
+
+async function markTeamMessagesRead() {
+  if (isCaller()) {
+    if (!state.teamMessages.some((message) => message.sender_role === 'admin' && !message.read_by_caller)) return;
+    await db.from('team_messages').update({ read_by_caller: true }).eq('caller_id', state.profile.id).eq('sender_role', 'admin').eq('read_by_caller', false);
+  } else if (state.teamCallerId) {
+    if (!state.teamMessages.some((message) => message.caller_id === state.teamCallerId && message.sender_role === 'caller' && !message.read_by_admin)) return;
+    await db.from('team_messages').update({ read_by_admin: true }).eq('caller_id', state.teamCallerId).eq('sender_role', 'caller').eq('read_by_admin', false);
+  }
+}
+
+async function sendTeamMessage(form) {
+  const body = form.querySelector('[name="body"]').value.trim();
+  if (!body) return;
+  const callerId = isCaller() ? state.profile.id : state.teamCallerId;
+  if (!callerId) { toast('No caller selected', 'error'); return; }
+  const senderRole = isCaller() ? 'caller' : 'admin';
+  const { error } = await db.from('team_messages').insert({
+    caller_id: callerId,
+    sender_role: senderRole,
+    body,
+    read_by_admin: senderRole === 'admin',
+    read_by_caller: senderRole === 'caller',
+  });
+  if (error) { toast(error.message, 'error'); return; }
+  form.querySelector('[name="body"]').value = '';
+  await loadTeamChat();
+  renderShell();
+  scrollTeamChat();
+}
+
+function subscribeTeamLive() {
+  if (!db || state.teamChannel) return;
+  state.teamChannel = db
+    .channel('team-messages-live')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, async () => {
+      if (!['messages', 'team-chat'].includes(state.view)) return;
+      await loadTeamChat();
+      const active = document.activeElement;
+      const typing = active && ['INPUT', 'TEXTAREA'].includes(active.tagName);
+      if (!typing && !document.querySelector('.modal-backdrop')) {
+        renderShell();
+        scrollTeamChat();
+      }
+    })
+    .subscribe();
 }
 
 function filteredProjects() {
@@ -1539,6 +1671,8 @@ async function loadView(view) {
   } else if (view === 'leads') {
     if (isCaller()) await loadLeads();
     else await Promise.all([loadLeads(), loadSettings()]);
+  } else if (view === 'messages' || view === 'team-chat') {
+    await loadTeamChat();
   } else if (view === 'projects') {
     await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices(''), loadAllServices()]);
   } else if (view === 'services') {
@@ -1579,7 +1713,7 @@ async function loadView(view) {
 }
 
 async function navigate(view, options = {}) {
-  if (isCaller() && view !== 'leads') view = 'leads';
+  if (isCaller() && !['leads', 'messages'].includes(view)) view = 'leads';
   if (options.clientId) state.clientId = options.clientId;
   state.view = view;
   state.loading = true;
@@ -1598,6 +1732,7 @@ async function navigate(view, options = {}) {
     if (container) container.scrollTop = container.scrollHeight;
     subscribeAdminChat();
   }
+  if (view === 'messages' || view === 'team-chat') scrollTeamChat();
 }
 
 async function recordLoginEvent(event, detail = '') {
@@ -1674,6 +1809,7 @@ async function handleSession(session) {
   if (profile.role === 'caller') {
     await navigate('leads');
     subscribeLeadsLive();
+    subscribeTeamLive();
     return;
   }
   await loadSettings();
@@ -1681,6 +1817,7 @@ async function handleSession(session) {
   await navigate('overview');
   subscribeAdminNotifications();
   subscribeLeadsLive();
+  subscribeTeamLive();
   if (!state.chatbot) {
     state.chatbot = initChatbot({
       isAuthed: () => Boolean(state.session),
@@ -2975,6 +3112,11 @@ function handleClick(event) {
     openCallerLeadModal(state.leads.find((lead) => lead.id === actionEl.dataset.id));
     return;
   }
+  if (action === 'open-team-thread') {
+    state.teamCallerId = actionEl.dataset.caller;
+    navigate('team-chat');
+    return;
+  }
   if (action === 'caller-append-note') {
     const area = overlay.querySelector('textarea[name="notes"]');
     if (area) {
@@ -3489,6 +3631,7 @@ function handleSubmit(event) {
   if (type === 'save-client') { saveClientForm(form, form.dataset.id); return; }
   if (type === 'save-lead') { saveLeadForm(form, form.dataset.id); return; }
   if (type === 'save-caller-lead') { saveCallerLeadForm(form, form.dataset.id); return; }
+  if (type === 'send-team-message') { sendTeamMessage(form); return; }
   if (type === 'save-project') { saveProjectForm(form, form.dataset.id); return; }
   if (type === 'save-social') { saveSocialForm(form, form.dataset.id); return; }
   if (type === 'save-content') { saveContentForm(form, form.dataset.id); return; }

@@ -24,6 +24,7 @@ Private client portal for ZS Tech at `my.zstech.space`.
 - `supabase/migrations/0013_client_calendar_video_upload.sql` - legacy single client-upload columns (superseded by 0014)
 - `supabase/migrations/0014_client_calendar_video_uploads.sql` - lets clients upload multiple calendar videos (max 15 per post) for admin review/download
 - `supabase/migrations/0015_caller_role.sql` - adds the `caller` role: leads-only access, with updates limited to status, follow-up date and notes
+- `supabase/migrations/0016_team_chat.sql` - direct messages between the admin and the caller (the caller's Messages panel and the admin's Caller chat screen)
 - `supabase/functions/admin-create-client/index.ts` — admin-only Edge Function for creating client logins
 - `supabase/functions/admin-delete-client/index.ts` — admin-only Edge Function for deleting a client login and portal data
 - `src/admin.js` + `src/admin-assistant.js` + `src/admin-chatbot.js` — the full admin panel and the local “Ask admin” assistant
@@ -57,9 +58,11 @@ A second role, `caller`, is made for someone who only calls leads. After signing
 
 The admin sees their changes in the normal Leads section; both panels refresh live through Supabase Realtime.
 
+The caller also has a **Messages** panel to talk to the owner directly. Run `0016_team_chat.sql`, then the admin reads and replies from the **Caller chat** section in the admin panel. Messages arrive live on both sides.
+
 To give someone this access:
 
-1. Run `0015_caller_role.sql` in the Supabase SQL editor.
+1. Run `0015_caller_role.sql` and `0016_team_chat.sql` in the Supabase SQL editor.
 2. Create the login in **Authentication → Users → Add user** (email + password).
 3. Open **Table editor → profiles**, find that user and set `role` to `caller`.
 

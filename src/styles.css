@@ -3235,3 +3235,13 @@ html[data-theme="light"] .btn-outline {
     grid-template-columns: 1fr;
   }
 }
+
+.caller-chat {
+  display: flex;
+  flex-direction: column;
+  max-width: 780px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
