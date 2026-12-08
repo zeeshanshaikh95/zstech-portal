@@ -1,4 +1,4 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261209a';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261209b';
 import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202o';
 import { initChatbot } from './admin-chatbot.js?v=20261202o';
 import {
@@ -390,7 +390,6 @@ function navItems() {
     ['overview', 'chart', 'admin.dashboard'],
     ['clients', 'users', 'admin.clients'],
     ['leads', 'team', 'admin.leads'],
-    ['team-chat', 'chat', 'admin.teamChat'],
     ['projects', 'list', 'admin.projects'],
     ['services', 'list', 'admin.services'],
     ['calendar', 'calendar', 'admin.calendar'],
@@ -442,7 +441,6 @@ function renderAdminView() {
     case 'clients': return renderClients();
     case 'client': return renderClientDetail();
     case 'leads': return renderLeads();
-    case 'team-chat': return renderTeamChat();
     case 'projects': return renderProjects();
     case 'services': return renderServices();
     case 'calendar': return renderCalendarAdmin();
@@ -860,74 +858,27 @@ function renderCallerMessages() {
   `;
 }
 
-function renderTeamChat() {
-  const caller = state.teamCallers.find((item) => item.id === state.teamCallerId) || null;
-  const messages = state.teamMessages.filter((message) => message.caller_id === state.teamCallerId);
-  return `
-    <div class="admin-chat">
-      <div class="admin-thread-list">
-        ${state.teamCallers.length ? state.teamCallers.map((item) => {
-          const list = state.teamMessages.filter((message) => message.caller_id === item.id);
-          const last = list[list.length - 1];
-          const unread = list.filter((message) => message.sender_role === 'caller' && !message.read_by_admin).length;
-          return `<button type="button" class="thread-item ${item.id === state.teamCallerId ? 'active' : ''}" data-action="open-team-thread" data-caller="${esc(item.id)}"><strong>${esc(item.full_name || item.email)} ${unread ? `<span class="thread-unread">${unread}</span>` : ''}</strong><small>${esc(last?.body || 'No messages yet')}</small></button>`;
-        }).join('') : `<div class="empty">No callers yet. Create one from the users list.</div>`}
-      </div>
-      <div class="admin-chat-panel">
-        ${caller ? `
-          <div class="chat-head" style="padding:14px 16px"><h2>${esc(caller.full_name || caller.email)}</h2><p>${esc(caller.email || '')} · caller</p></div>
-          <div class="chat-messages" id="admin-chat-messages" style="max-height:460px">
-            ${messages.length ? messages.map(teamBubble).join('') : `<div class="empty">No messages yet. Say hello.</div>`}
-          </div>
-          <form class="chat-form" data-admin-form="send-team-message">
-            <input name="body" type="text" placeholder="Message to the caller..." required maxlength="4000">
-            <button type="submit" class="btn btn-primary" aria-label="Send">${icon('send')}</button>
-          </form>
-        ` : `<div class="empty" style="margin:auto">Select a caller to chat.</div>`}
-      </div>
-    </div>
-  `;
-}
-
 async function loadTeamChat() {
   const { data, error } = await db.from('team_messages').select('*').order('created_at', { ascending: true });
   if (error) throw error;
   state.teamMessages = data || [];
-  if (isCaller()) {
-    state.teamCallerId = state.profile.id;
-  } else {
-    const { data: callers, error: callerError } = await db.from('profiles').select('id, full_name, email').eq('role', 'caller');
-    if (callerError) throw callerError;
-    state.teamCallers = callers || [];
-    if (!state.teamCallers.some((item) => item.id === state.teamCallerId)) {
-      state.teamCallerId = state.teamCallers[0]?.id || '';
-    }
-  }
+  state.teamCallerId = state.profile.id;
   await markTeamMessagesRead();
 }
 
 async function markTeamMessagesRead() {
-  if (isCaller()) {
-    if (!state.teamMessages.some((message) => message.sender_role === 'admin' && !message.read_by_caller)) return;
-    await db.from('team_messages').update({ read_by_caller: true }).eq('caller_id', state.profile.id).eq('sender_role', 'admin').eq('read_by_caller', false);
-  } else if (state.teamCallerId) {
-    if (!state.teamMessages.some((message) => message.caller_id === state.teamCallerId && message.sender_role === 'caller' && !message.read_by_admin)) return;
-    await db.from('team_messages').update({ read_by_admin: true }).eq('caller_id', state.teamCallerId).eq('sender_role', 'caller').eq('read_by_admin', false);
-  }
+  if (!state.teamMessages.some((message) => message.sender_role === 'admin' && !message.read_by_caller)) return;
+  await db.from('team_messages').update({ read_by_caller: true }).eq('caller_id', state.profile.id).eq('sender_role', 'admin').eq('read_by_caller', false);
 }
 
 async function sendTeamMessage(form) {
   const body = form.querySelector('[name="body"]').value.trim();
   if (!body) return;
-  const callerId = isCaller() ? state.profile.id : state.teamCallerId;
-  if (!callerId) { toast('No caller selected', 'error'); return; }
-  const senderRole = isCaller() ? 'caller' : 'admin';
   const { error } = await db.from('team_messages').insert({
-    caller_id: callerId,
-    sender_role: senderRole,
+    caller_id: state.profile.id,
+    sender_role: 'caller',
     body,
-    read_by_admin: senderRole === 'admin',
-    read_by_caller: senderRole === 'caller',
+    read_by_caller: true,
   });
   if (error) { toast(error.message, 'error'); return; }
   form.querySelector('[name="body"]').value = '';
@@ -940,15 +891,30 @@ function subscribeTeamLive() {
   if (!db || state.teamChannel) return;
   state.teamChannel = db
     .channel('team-messages-live')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, async () => {
-      if (!['messages', 'team-chat'].includes(state.view)) return;
-      await loadTeamChat();
-      const active = document.activeElement;
-      const typing = active && ['INPUT', 'TEXTAREA'].includes(active.tagName);
-      if (!typing && !document.querySelector('.modal-backdrop')) {
-        renderShell();
-        scrollTeamChat();
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages' }, async (payload) => {
+      const message = payload.new;
+      if (isCaller()) {
+        if (state.view !== 'messages') return;
+        await loadTeamChat();
+        const active = document.activeElement;
+        const typing = active && ['INPUT', 'TEXTAREA'].includes(active.tagName);
+        if (!typing) {
+          renderShell();
+          scrollTeamChat();
+        }
+        return;
       }
+      if (state.view !== 'chat') return;
+      if (message.caller_id === state.chatClientId && message.sender_role === 'caller') {
+        state.chatMessages.push(message);
+        const container = document.getElementById('admin-chat-messages');
+        if (container) {
+          container.insertAdjacentHTML('beforeend', `<div class="msg admin">${esc(message.body)}<small>${esc(dateTime(message.created_at))}</small></div>`);
+          container.scrollTop = container.scrollHeight;
+        }
+        await db.from('team_messages').update({ read_by_admin: true }).eq('id', message.id);
+      }
+      await loadChatThreads();
     })
     .subscribe();
 }
@@ -1287,16 +1253,21 @@ function renderInvoicesAdmin() {
 
 function renderChatAdmin() {
   const selected = state.chatThreads.find((thread) => thread.client_id === state.chatClientId) || null;
+  const isCallerThread = selected?.kind === 'caller';
+  const title = selected ? (isCallerThread ? (selected.full_name || selected.email) : (selected.business_name || selected.full_name)) : '';
   return `
     <div class="admin-chat">
       <div class="admin-thread-list">
-        ${state.chatThreads.length ? state.chatThreads.map((thread) => `<button type="button" class="thread-item ${thread.client_id === state.chatClientId ? 'active' : ''}" data-action="open-thread" data-client="${esc(thread.client_id)}"><strong>${esc(thread.business_name || thread.full_name)} ${thread.unread ? `<span class="thread-unread">${thread.unread}</span>` : ''}</strong><small>${esc(thread.last_message || '')}</small></button>`).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
+        ${state.chatThreads.length ? state.chatThreads.map((thread) => {
+          const name = thread.kind === 'caller' ? (thread.full_name || thread.email) : (thread.business_name || thread.full_name);
+          return `<button type="button" class="thread-item ${thread.client_id === state.chatClientId ? 'active' : ''}" data-action="open-thread" data-client="${esc(thread.client_id)}"><strong>${esc(name)}${thread.kind === 'caller' ? ' <span class="thread-tag">Caller</span>' : ''} ${thread.unread ? `<span class="thread-unread">${thread.unread}</span>` : ''}</strong><small>${esc(thread.last_message || '')}</small></button>`;
+        }).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
       </div>
       <div class="admin-chat-panel">
         ${selected ? `
-          <div class="chat-head" style="padding:14px 16px"><h2>${esc(selected.business_name || selected.full_name)}</h2><p>${esc(selected.email || '')}</p></div>
+          <div class="chat-head" style="padding:14px 16px"><h2>${esc(title)}</h2><p>${esc(selected.email || '')}${isCallerThread ? ' · caller' : ''}</p></div>
           <div class="chat-messages" id="admin-chat-messages" style="max-height:460px">
-            ${state.chatMessages.length ? state.chatMessages.map((message) => `<div class="msg ${message.sender_role === 'admin' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'admin' ? t('chat.you') : (selected.business_name || selected.full_name))} · ${esc(dateTime(message.created_at))}</small></div>`).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
+            ${state.chatMessages.length ? state.chatMessages.map((message) => `<div class="msg ${message.sender_role === 'admin' ? 'client' : 'admin'}">${esc(message.body)}<small>${esc(message.sender_role === 'admin' ? t('chat.you') : title)} · ${esc(dateTime(message.created_at))}</small></div>`).join('') : `<div class="empty">${esc(t('admin.noMessages'))}</div>`}
           </div>
           <form class="chat-form" data-admin-form="send-chat">
             <input name="body" type="text" placeholder="${esc(t('chat.placeholder'))}" required maxlength="4000">
@@ -1547,34 +1518,60 @@ async function loadCalendar(clientId) {
 }
 
 async function loadChatThreads() {
-  const [threadsRes, messagesRes, clientsRes] = await Promise.all([
+  const [threadsRes, messagesRes, clientsRes, callersRes, teamRes] = await Promise.all([
     db.from('chat_threads').select('*'),
     db.from('chat_messages').select('*').order('created_at', { ascending: false }),
     db.from('profiles').select('id, full_name, business_name, email').eq('role', 'client'),
+    db.from('profiles').select('id, full_name, business_name, email').eq('role', 'caller'),
+    db.from('team_messages').select('*').order('created_at', { ascending: false }),
   ]);
   if (threadsRes.error) throw threadsRes.error;
   if (messagesRes.error) throw messagesRes.error;
   const clients = new Map((clientsRes.data || []).map((client) => [client.id, client]));
   const messages = messagesRes.data || [];
-  state.chatThreads = (threadsRes.data || []).map((thread) => {
+  const clientThreads = (threadsRes.data || []).map((thread) => {
     const client = clients.get(thread.client_id) || {};
     const threadMessages = messages.filter((message) => message.thread_id === thread.id);
     return {
       ...thread,
       ...client,
+      kind: 'client',
       last_message: threadMessages[0]?.body || '',
       last_at: threadMessages[0]?.created_at || thread.created_at,
       unread: threadMessages.filter((message) => message.sender_role === 'client' && !message.read_by_admin).length,
     };
-  }).sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
-  if (!state.chatClientId && state.chatThreads.length) state.chatClientId = state.chatThreads[0].client_id;
+  });
+  const teamMessages = teamRes.error ? [] : teamRes.data || [];
+  const callerThreads = (callersRes.data || []).map((caller) => {
+    const own = teamMessages.filter((message) => message.caller_id === caller.id);
+    return {
+      ...caller,
+      client_id: caller.id,
+      kind: 'caller',
+      last_message: own[0]?.body || '',
+      last_at: own[0]?.created_at || '',
+      unread: own.filter((message) => message.sender_role === 'caller' && !message.read_by_admin).length,
+    };
+  });
+  state.chatThreads = [...callerThreads, ...clientThreads].sort((a, b) => String(b.last_at || '').localeCompare(String(a.last_at || '')));
+  if (!state.chatThreads.some((thread) => thread.client_id === state.chatClientId)) {
+    state.chatClientId = state.chatThreads[0]?.client_id || '';
+  }
 }
 
 async function loadChatMessages(clientId) {
   if (!clientId) { state.chatMessages = []; return; }
-  const { data: thread } = await db.from('chat_threads').select('*').eq('client_id', clientId).maybeSingle();
-  if (!thread) { state.chatMessages = []; return; }
-  const { data, error } = await db.from('chat_messages').select('*').eq('thread_id', thread.id).order('created_at', { ascending: true });
+  const thread = state.chatThreads.find((item) => item.client_id === clientId);
+  if (thread?.kind === 'caller') {
+    const { data, error } = await db.from('team_messages').select('*').eq('caller_id', clientId).order('created_at', { ascending: true });
+    if (error) throw error;
+    state.chatMessages = data || [];
+    await db.from('team_messages').update({ read_by_admin: true }).eq('caller_id', clientId).eq('sender_role', 'caller').eq('read_by_admin', false);
+    return;
+  }
+  const { data: threadRow } = await db.from('chat_threads').select('*').eq('client_id', clientId).maybeSingle();
+  if (!threadRow) { state.chatMessages = []; return; }
+  const { data, error } = await db.from('chat_messages').select('*').eq('thread_id', threadRow.id).order('created_at', { ascending: true });
   if (error) throw error;
   state.chatMessages = data || [];
   await db.rpc('mark_thread_read', { p_as: 'admin' });
@@ -1671,7 +1668,7 @@ async function loadView(view) {
   } else if (view === 'leads') {
     if (isCaller()) await loadLeads();
     else await Promise.all([loadLeads(), loadSettings()]);
-  } else if (view === 'messages' || view === 'team-chat') {
+  } else if (view === 'messages') {
     await loadTeamChat();
   } else if (view === 'projects') {
     await Promise.all([loadProjects(), loadClients(), loadSettings(), loadInvoices(''), loadAllServices()]);
@@ -1732,7 +1729,7 @@ async function navigate(view, options = {}) {
     if (container) container.scrollTop = container.scrollHeight;
     subscribeAdminChat();
   }
-  if (view === 'messages' || view === 'team-chat') scrollTeamChat();
+  if (view === 'messages') scrollTeamChat();
 }
 
 async function recordLoginEvent(event, detail = '') {
@@ -2530,6 +2527,20 @@ async function sendAdminChat(form) {
   if (!state.chatClientId) return;
   const body = form.querySelector('[name="body"]').value.trim();
   if (!body) return;
+  const selected = state.chatThreads.find((item) => item.client_id === state.chatClientId);
+  if (selected?.kind === 'caller') {
+    const { error } = await db.from('team_messages').insert({
+      caller_id: state.chatClientId,
+      sender_role: 'admin',
+      body,
+      read_by_admin: true,
+    });
+    if (error) { toast(error.message, 'error'); return; }
+    form.querySelector('[name="body"]').value = '';
+    await loadChatMessages(state.chatClientId);
+    renderShell();
+    return;
+  }
   const { data: thread } = await db.from('chat_threads').select('*').eq('client_id', state.chatClientId).maybeSingle();
   if (!thread) { toast(t('common.somethingWrong'), 'error'); return; }
   const { error } = await db.from('chat_messages').insert({
@@ -3110,11 +3121,6 @@ function handleClick(event) {
   }
   if (action === 'caller-lead') {
     openCallerLeadModal(state.leads.find((lead) => lead.id === actionEl.dataset.id));
-    return;
-  }
-  if (action === 'open-team-thread') {
-    state.teamCallerId = actionEl.dataset.caller;
-    navigate('team-chat');
     return;
   }
   if (action === 'caller-append-note') {
