@@ -1,4 +1,4 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261202o';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261209a';
 import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202o';
 import { initChatbot } from './admin-chatbot.js?v=20261202o';
 import {
