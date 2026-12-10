@@ -3156,6 +3156,27 @@ html[data-theme="light"] .btn-outline {
   gap: 12px;
 }
 
+.caller-status-select {
+  flex-shrink: 0;
+  max-width: 152px;
+  min-height: 30px;
+  padding: 4px 24px 4px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.caller-status-select:focus-visible {
+  outline: 2px solid rgba(124, 232, 255, 0.6);
+  outline-offset: 1px;
+}
+
+.caller-status-select:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .caller-card-name {
   min-width: 0;
 }

@@ -1,4 +1,4 @@
-import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261209b';
+import { t, setLanguage, getLanguage, list } from './i18n.js?v=20261210a';
 import { DEFAULT_PRICING, SERVICE_OPTIONS, quoteFor, quoteLabel } from './admin-assistant.js?v=20261202o';
 import { initChatbot } from './admin-chatbot.js?v=20261202o';
 import {
@@ -741,7 +741,7 @@ function callerLeadCard(lead) {
     <article class="caller-card${due ? ' is-due' : ''}">
       <div class="caller-card-top">
         <div class="caller-card-name"><strong>${esc(lead.company)}</strong><small>${esc([lead.contact_name, lead.source].filter(Boolean).join(' · '))}</small></div>
-        <span class="chip ${leadChipClass(lead.status)}">${esc(label(lead.status))}</span>
+        <select class="chip caller-status-select ${leadChipClass(lead.status)}" data-caller-status="${esc(lead.id)}" aria-label="Status for ${esc(lead.company)}">${options(LEAD_STATUSES, lead.status)}</select>
       </div>
       <div class="caller-card-contact">
         ${lead.phone ? `<a href="${esc(telHref(lead.phone))}">${esc(lead.phone)}</a>` : '<span class="muted">No phone</span>'}
@@ -3675,7 +3675,21 @@ function handleSubmit(event) {
   }
 }
 
-function handleSelect(event) {
+async function handleSelect(event) {
+  const callerStatus = event.target.closest('[data-caller-status]');
+  if (callerStatus) {
+    const lead = state.leads.find((item) => item.id === callerStatus.dataset.callerStatus);
+    if (!lead || lead.status === callerStatus.value) return;
+    callerStatus.disabled = true;
+    try {
+      await updateLead(lead.id, { status: callerStatus.value });
+      toast('Lead updated');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+    renderShell();
+    return;
+  }
   const filter = event.target.closest('[data-admin-filter]');
   if (filter) {
     const [group, key] = filter.dataset.adminFilter.split('.');
